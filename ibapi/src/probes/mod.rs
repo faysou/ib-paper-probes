@@ -41,6 +41,7 @@ registry!(
     orders_master_client,
     orders_listings,
     orders_modify_refused,
+    orders_executions_days,
     orders_executions_time_filter,
     orders_whatif,
     orders_cancel_fill_race,

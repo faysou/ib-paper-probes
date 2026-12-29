@@ -128,6 +128,48 @@ class Tws:
             if fields[0] == "11" and (fields[4], fields[11]) == (symbol, currency)
         )
 
+    def position_rows(self):
+        """Returns each position row, flat ones included, with its contract."""
+        self.send("61", "1")
+        rows = [
+            {
+                "symbol": fields[4],
+                "security_type": fields[5],
+                "currency": fields[11],
+                "local_symbol": fields[12],
+                "quantity": float(fields[14]),
+            }
+            for fields in self.until("62")
+            if fields[0] == "61"
+        ]
+        self.send("64", "1")
+        return rows
+
+    def executions(self):
+        """Returns today's executions of all clients as {execution ID: execution}.
+
+        Each carries the commission of its commission report, or `None` without one.
+        """
+        self.send("7", "3", "1", "0", "", "", "", "", "", "")
+        executions = {}
+        commissions = {}
+        for fields in self.until("55"):
+            if fields[0] == "11":
+                executions[fields[14]] = {
+                    "symbol": fields[4],
+                    "security_type": fields[5],
+                    "local_symbol": fields[12],
+                    "quantity": float(fields[19]) * (1 if fields[18] == "BOT" else -1),
+                    "price": float(fields[20]),
+                    "perm_id": int(fields[21]),
+                    "client_id": fields[22],
+                }
+            elif fields[0] == "59":
+                commissions[fields[2]] = float(fields[3])
+        for execution_id, execution in executions.items():
+            execution["commission"] = commissions.get(execution_id)
+        return executions
+
     def account_values(self):
         """Returns {(key, currency): value} of the account download.
 
@@ -151,6 +193,16 @@ class Tws:
 def open_orders():
     with Tws() as tws:
         return tws.open_orders()
+
+
+def position_rows():
+    with Tws() as tws:
+        return tws.position_rows()
+
+
+def executions():
+    with Tws() as tws:
+        return tws.executions()
 
 
 def net_executed(symbol, currency):

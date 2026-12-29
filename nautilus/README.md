@@ -60,20 +60,83 @@ one `VERDICT:` line. The exit status is 0 whatever the verdict.
 | `finished_while_disconnected` | An order that ends while the node is disconnected, then cancelled   | yes                      |
 | `shared_reference`            | A node start meets two orders of another client with one `orderRef` | yes                      |
 | `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | yes                      |
+| `fill_during_start`           | A fill that arrives between two of the node's startup reads         | yes                      |
+| `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | yes                      |
+| `held_order`                  | An order that TWS holds behind an order precaution (needs a person) | yes                      |
 | `leftovers`                   | No order is left open                                               | no                       |
 
-All except `leftovers` need the FX market open. The orders are EUR/USD, 20,000, on `IDEALPRO`.
-The scenarios use client IDs 948 to 950.
+The scenarios above `fill_during_start` in the table need the FX market open, and trade EUR/USD,
+20,000, on `IDEALPRO`. `fill_during_start`, `combo_fill_while_down`, and `held_order` trade one or
+two MES contracts and need CME open; `fill_during_start` also needs FX. The scenarios use client IDs
+948 to 950.
 
-The two `shared_reference` scenarios also place orders as client 926, through
-[`ibprobe place`](../ibapi/README.md#commands), so they need Rust. They trade back what the run
-bought or sold. `finished_while_disconnected` connects the execution client through a relay on the
-local machine, which it mutes and cuts; the network stays up.
+The two `shared_reference` scenarios, `fill_during_start`, and `combo_fill_while_down` also place
+orders as client 926, through [`ibprobe place`](../ibapi/README.md#commands), so they need Rust.
+They trade back what the run bought or sold. `finished_while_disconnected` connects the execution
+client through a relay on the local machine, which it mutes and cuts; the network stays up.
 
 Each scenario ends by canceling its orders and selling back its position, then checks the open
 orders with a connection that shares no code with the adapter. If the node leaves an order behind,
 that check cancels it and the scenario is `REFUTED`. `restart_recovery` leaves one order open
 between its two nodes; if the second node does not start, the same check cancels it.
+
+## Cases
+
+A scenario with cases runs each one on its own. Name cases to run only those:
+
+```bash
+python3 run.py run fill_during_start node_after_positions other_after_positions
+```
+
+`fill_during_start` and `combo_fill_while_down` keep the node's cache across its restarts in a Redis
+container that they start and remove, so they need Docker.
+
+### Fills during a start
+
+The node of `fill_during_start` connects through a relay on the local machine. From the node's PnL
+subscription, which ends the connection of its execution client, the relay keeps back the node's
+next requests of one kind until TWS has the fill. It changes when a request reaches TWS, not what
+either side sends. Each step prints the reads it saw, with their times.
+
+| Case                     | Who trades, and when the fill arrives                                         |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `node_before_positions`  | The node's order, before the node reads positions                             |
+| `node_after_positions`   | The node's order, between the position read and the execution and order reads |
+| `node_before_completed`  | The node's order, after the executions read and before completed orders       |
+| `node_after_reads`       | The node's order, after the last startup read                                 |
+| `other_before_positions` | Another client's order, before the node reads positions                       |
+| `other_after_positions`  | Another client's order, between the position read and the later reads         |
+| `combo_before_positions` | The node's cached calendar spread, before the node reads positions            |
+| `eurusd_lookback`        | The node's EUR/USD order, met by a start with a lookback of one day           |
+
+The node's orders wait at TWS under a time condition that an earlier node run gave them. A case
+reads `NOT OBSERVED` when TWS had the fill before the aim.
+
+### Held order
+
+`held_order` needs a person at TWS. Rehearse it first; this shows every prompt, connects to nothing,
+and places no order:
+
+```bash
+python3 run.py run held_order --rehearse
+```
+
+It needs an adapter whose execution client config has `cancel_precaution_held_orders`. Without that
+option, the scenario stops before it places anything. Then, in a terminal:
+
+```bash
+python3 run.py run held_order
+```
+
+1. Untick "Bypass Order Precautions for API Orders" when asked. The scenario reads the setting
+   through the API, and places no order while it stays ticked.
+1. Case `rejected`: the scenario places BUY 1 MES, 2% below the last price. Say whether TWS still
+   lists an MES order.
+1. Case `kept`: discard the first held order in TWS when asked, and transmit the second by hand.
+1. Tick the setting again.
+
+The account needs no MES market data, which is what makes TWS hold the order with error 354. If you
+stop the run early, cancel any MES order left in TWS and tick the setting again.
 
 ## Outage probes
 
@@ -87,8 +150,10 @@ See [RESULTS.md](RESULTS.md).
 ## Code
 
 - `scenarios/`: `runner.py` runs a scenario, `node.py` builds the node, `orders.py` places and
-  checks orders, `tws.py` reads TWS itself, `relay.py` cuts the node's connection,
-  `other_client.py` places another client's orders, and each other file is one scenario.
+  checks orders, `tws.py` reads TWS itself, `relay.py` cuts the node's connection or holds its
+  requests, and `other_client.py` places another client's orders. `futures.py` has the MES months
+  and the way back to the starting position, `fills.py` compares a node's fills with TWS's, and
+  `cache_store.py` runs the cache database. Each other file is one scenario.
 - `observer/`: the Rust observer of the outage probes. `checks/` computes its verdicts from the logs.
 - `outage/`: the suite that drives the observer, and the Python wire recorders.
 - `tests/`: offline tests. Run them with `PYTHONPATH=outage python3 -m unittest discover -s tests`.

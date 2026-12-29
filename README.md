@@ -57,6 +57,7 @@ The parts have their own guides and results:
 | `orders_cancel_refusals`         | TWS             | The codes that refuse a cancel                          |
 | `orders_listings`                | TWS             | Order lists after a cancel and when requests overlap    |
 | `orders_modify_refused`          | TWS             | An order after TWS refuses its modify                   |
+| `orders_executions_days`         | TWS             | Whether TWS ends an executions reply for past days      |
 | `orders_executions_time_filter`  | TWS             | What the execution time filter cuts off                 |
 | `orders_whatif`                  | TWS             | What-if orders and their order IDs                      |
 | `orders_cancel_fill_race`        | FX open         | A cancel that races a fill                              |
@@ -81,7 +82,8 @@ The parts have their own guides and results:
 
 - **Scenarios**: `order_life`, `bracket_accepted`, `bracket_refused`, `bracket_entry_filled`,
   `bracket_strategy_cancel`, `account_equity`, `bars_history`, `restart_recovery`,
-  `finished_while_disconnected`, `shared_reference`, `shared_reference_live_fill`, and `leftovers`.
+  `finished_while_disconnected`, `shared_reference`, `shared_reference_live_fill`,
+  `fill_during_start`, `combo_fill_while_down`, `held_order`, and `leftovers`.
 - **Outage probes**: `outage-` followed by `dry`, `short`, `long`, `long20`, `cuts-long`,
   `restart`, `restart-short`, `all`, or `listings`.
 
@@ -96,8 +98,10 @@ cargo run -- run orders_api_hold --rehearse
 cargo run -- run orders_api_hold
 ```
 
-The first run goes through the prompts and places no order. The outage probes that cut the network
-or restart TWS ask for their own confirmation; see [outage probes](nautilus/outage/README.md).
+The first run goes through the prompts and places no order. The NautilusTrader scenario
+[`held_order`](nautilus/README.md#held-order) needs a person too, and rehearses the same way. The
+outage probes that cut the network or restart TWS ask for their own confirmation; see
+[outage probes](nautilus/outage/README.md).
 
 ## Test a change
 
@@ -106,6 +110,8 @@ Use these probes to check an adapter change, a new TWS version, or a new rust-ib
 | What changed                       | What to run                                                                                                          |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Adapter: orders or brackets        | `order_life`, the four `bracket_*` scenarios, `restart_recovery`, the two `shared_reference*` scenarios              |
+| Adapter: startup reconciliation    | `fill_during_start`, `combo_fill_while_down`, `restart_recovery`, the two `shared_reference*` scenarios              |
+| Adapter: held orders               | `held_order`, which needs a person                                                                                   |
 | Adapter: account or portfolio      | `account_equity`, then `order_life`                                                                                  |
 | Adapter: market or historical data | `bars_history`, then `outage-dry`                                                                                    |
 | Adapter: connection or recovery    | `finished_while_disconnected`, `outage-dry`, `outage-short`, and `outage-restart-short`                              |

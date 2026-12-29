@@ -143,7 +143,7 @@ def run_outage(mode, arguments):
     return status
 
 
-def run_scenario(name):
+def run_scenario(name, arguments):
     checkout = os.environ.get("NAUTILUS_CHECKOUT")
     if not checkout:
         raise SystemExit(
@@ -152,7 +152,7 @@ def run_scenario(name):
     python = Path(checkout) / "python/.venv/bin/python"
     if not python.exists():
         raise SystemExit("No python/.venv in the checkout: run `make build-debug` there")
-    return subprocess.run([python, HERE / "scenarios/runner.py", name]).returncode
+    return subprocess.run([python, HERE / "scenarios/runner.py", name, *arguments]).returncode
 
 
 def main(argv):
@@ -161,12 +161,15 @@ def main(argv):
         return 0
     if len(argv) >= 2 and argv[0] == "run":
         name, arguments = argv[1], argv[2:]
-        if name in runner.SCENARIOS and not arguments:
-            return run_scenario(name)
+        if name in runner.SCENARIOS:
+            return run_scenario(name, arguments)
         mode = name.removeprefix("outage-")
         if name.startswith("outage-") and mode in OUTAGE:
             return run_outage(mode, arguments)
-    raise SystemExit("Usage: run.py list | run.py run NAME [--confirm CUT,RESTART]")
+    raise SystemExit(
+        "Usage: run.py list | run.py run SCENARIO [CASE...|--rehearse] | "
+        "run.py run outage-MODE [--confirm CUT,RESTART]"
+    )
 
 
 if __name__ == "__main__":

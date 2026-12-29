@@ -28,14 +28,14 @@ ends with a `VERDICT:` line. The same text goes to `runs/<UTC time>-<probe>.log`
 
 ## Commands
 
-| Command                             | Does                                                                    |
-| ----------------------------------- | ----------------------------------------------------------------------- |
-| `cargo run -- list`                 | Lists the probes with their needs, duration, orders, and question       |
-| `cargo run -- run <name> [options]` | Runs one probe                                                          |
-| `cargo run -- orders`               | Lists the open orders of the probe client ids; exit 4 when there is one |
-| `cargo run -- cancel`               | Cancels them; `--ids <client>:<order>,...` adds held orders             |
-| `cargo run -- place --client <id>`  | Places one EUR.USD order and leaves it at TWS; see `place --help`       |
-| `cargo run -- tws [--wait-ok <s>]`  | Checks TWS and its data farms, and prints two API settings; exit 3 down |
+| Command                             | Does                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| `cargo run -- list`                 | Lists the probes with their needs, duration, orders, and question        |
+| `cargo run -- run <name> [options]` | Runs one probe                                                           |
+| `cargo run -- orders`               | Lists the open orders of the probe client ids; exit 4 when there is one  |
+| `cargo run -- cancel`               | Cancels them; `--ids <client>:<order>,...` adds held orders              |
+| `cargo run -- place --client <id>`  | Places one EUR.USD or MES order and leaves it at TWS; see `place --help` |
+| `cargo run -- tws [--wait-ok <s>]`  | Checks TWS and its data farms, and prints two API settings; exit 3 down  |
 
 A run exits 0 when the probe ran to its end, whatever the verdict, 1 when it stopped on an error, 2
 when a safety check refused it, and 4 when an order stayed open.
@@ -45,7 +45,7 @@ when a safety check refused it, and 4 when an order stayed open.
 - The port must be 7497 or 4002. The live ports 7496 and 4001, and any other port, are refused.
 - Every connection checks that TWS manages exactly one account, the one in `TWS_ACCOUNT`, and stops
   before any order otherwise.
-- Client ids are in `[899, 929]`.
+- Client ids are in `[898, 929]`.
 - The account code is masked as `DU***` in all output, as are the `submitter` user name and the
   frames that library warnings quote.
 - The program refuses to run when `IBAPI_RECORDING_DIR` or `IBAPI_RAW_CAPTURE_DIR` is set, because
@@ -79,6 +79,7 @@ printed evidence shows what TWS sent.
 | `orders_cancel_refusals`         | TWS         | Which code answers a cancel of a working or finished order?         |
 | `orders_listings`                | TWS         | What do the order lists show after a cancel, and when they overlap? |
 | `orders_modify_refused`          | TWS         | Is an order still working after a refused modify?                   |
+| `orders_executions_days`         | TWS         | Does TWS end the executions reply for 0 to 7 days?                  |
 | `orders_executions_time_filter`  | TWS         | What does the executions time filter cut off?                       |
 | `orders_whatif`                  | TWS         | What does a what-if order return, and is it an order?               |
 | `orders_cancel_fill_race`        | FX open     | What does a cancel that races a fill draw?                          |

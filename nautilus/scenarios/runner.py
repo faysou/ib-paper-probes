@@ -1,6 +1,7 @@
 """Runs one paper scenario of the NautilusTrader Interactive Brokers adapter.
 
 A scenario is a head and a list of steps. Each step acts, waits, and checks one expected result.
+A scenario with cases runs each case on its own, and a case that stops early leaves the others.
 """
 
 import importlib
@@ -9,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,13 +29,19 @@ SCENARIOS = (
     "finished_while_disconnected",
     "shared_reference",
     "shared_reference_live_fill",
+    "fill_during_start",
+    "combo_fill_while_down",
+    "held_order",
     "leftovers",
 )
+REHEARSE = "--rehearse"
 VERDICTS = {True: "CONFIRMED", False: "REFUTED", None: "NOT OBSERVED"}
 # Client IDs of the scenario node; the independent reader uses `tws.READER_CLIENT_ID`
 DATA_CLIENT_ID = 948
 EXEC_CLIENT_ID = 949
 MASKED = "IB_PROBE_MASKED"
+# How long the last node took from its build to its strategy's start, as `seconds`
+STARTUP = {}
 
 
 @dataclass(frozen=True)
@@ -43,6 +51,8 @@ class Step:
     check: Callable
     act: Callable | None = None
     seconds: float = 8
+    # What a person does after the act; the step goes on once they press Enter
+    prompt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -57,6 +67,30 @@ class Phase:
     all_orders: bool = False
     # The execution client connects through a relay that steps can cut
     relay: bool = False
+    instruments: tuple = ("EUR/USD.IDEALPRO",)
+    quotes: bool = True
+    # The port of the cache database, when the node keeps its cache across restarts
+    cache: Callable | None = None
+    trader: str = "PROBE-001"
+    lookback_mins: int | None = None
+    # Where in the node's startup a `relay.Aim` acts
+    aim: object = None
+    # Further arguments of the execution client's config, as (name, value)
+    options: tuple = ()
+    warnings: bool = False
+    # Whether the node's risk engine passes orders, which MES market orders need: without market
+    # data it has no price to check them against
+    bypass_risk: bool = False
+    # What runs before the node is built
+    before: Callable | None = None
+
+
+@dataclass(frozen=True)
+class Case:
+    name: str
+    phases: tuple
+    before: Callable | None = None
+    after: Callable | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +101,9 @@ class Scenario:
     duration: str
     needs: str
     phases: tuple = ()
+    cases: tuple = ()
+    # What `--rehearse` runs: the prompts, without TWS or a node
+    rehearse: Callable | None = None
     # A scenario that only reads TWS has no node
     read: Callable | None = None
     # What runs before the first node starts, and after the last one stops
@@ -86,12 +123,27 @@ def overall(results):
     return True if results and all(results) else None
 
 
+def cases(entry):
+    return entry.cases or (Case("", entry.phases),)
+
+
+def select(entry, names):
+    """The cases that `names` pick, or all of them."""
+    unknown = set(names) - {case.name for case in entry.cases}
+    if unknown:
+        known = ", ".join(case.name for case in entry.cases) or "none"
+        raise SystemExit(f"No case {', '.join(sorted(unknown))}; the cases are: {known}")
+    return tuple(case for case in cases(entry) if not names or case.name in names)
+
+
 def head(name, entry):
-    steps = [step for phase in entry.phases for step in phase.steps]
-    rows = [
-        f"SCENARIO {name}",
-        f"  question: {entry.question}",
-        *(f"  step {number}: {step.text}" for number, step in enumerate(steps, 1)),
+    rows = [f"SCENARIO {name}", f"  question: {entry.question}"]
+    for case in cases(entry):
+        if case.name:
+            rows.append(f"  case {case.name}:")
+        steps = [step for phase in case.phases for step in phase.steps]
+        rows += (f"  step {number}: {step.text}" for number, step in enumerate(steps, 1))
+    rows += [
         f"  expected: {entry.expected}",
         f"  places: {entry.places}",
         f"  takes: {entry.duration}",
@@ -124,12 +176,12 @@ def mask(text, account):
     return re.sub(r"DU[0-9]+", "DU***", text)
 
 
-def run_masked(name):
+def run_masked(argv):
     """Runs the scenario in a child process, so that the Rust logs pass through the mask too."""
     account = tws.account()
     if {"IBAPI_RECORDING_DIR", "IBAPI_RAW_CAPTURE_DIR"} & os.environ.keys():
         raise SystemExit("Unset the ibapi capture variables: captures hold the account code")
-    command = [sys.executable, "-u", str(Path(__file__).resolve()), name]
+    command = [sys.executable, "-u", str(Path(__file__).resolve()), *argv]
     with subprocess.Popen(
         command,
         env={**os.environ, MASKED: "1"},
@@ -143,9 +195,38 @@ def run_masked(name):
     return child.returncode
 
 
-def run(name):
+def run_case(case, node, logs):
+    """Runs one case's phases and returns a result per step."""
+    results = []
+    if case.name:
+        print(f"CASE {case.name}", flush=True)
+    try:
+        if case.before:
+            case.before()
+        for phase in case.phases:
+            results += node.run_phase(phase, logs)
+            if results[-1] is None and phase is not case.phases[-1]:
+                break
+    except Exception:
+        if not case.name:
+            raise
+        print(f"CASE {case.name} stopped:\n{traceback.format_exc()}", flush=True)
+        results.append(None)
+    finally:
+        if case.after:
+            case.after()
+    if case.name:
+        print(f"CASE {case.name}: {VERDICTS[overall(results)]}", flush=True)
+    return results
+
+
+def run(name, arguments=()):
     entry = scenario(name)
     print(head(name, entry))
+    if REHEARSE in arguments:
+        entry.rehearse()
+        print(f"VERDICT: {VERDICTS[None]}")
+        return 0
     print(f"NautilusTrader checkout head {checkout_head()}, with the extension last built there")
     results = []
     if entry.read:
@@ -154,18 +235,18 @@ def run(name):
         # Only a run needs the NautilusTrader extension, so listing the scenarios works without it
         import node
 
+        selected = select(entry, arguments)
         with tws.Tws() as reader:
             before = reader.open_orders()
         if any(order["client_id"] == str(EXEC_CLIENT_ID) for order in before):
             raise SystemExit("Orders of an earlier scenario are open: run `leftovers` first")
+        print(f"Extension file of {node.extension_built()}")
         logs = tempfile.mkdtemp(prefix="nautilus-probe-") if entry.no_errors else None
         try:
             if entry.before:
                 entry.before()
-            for phase in entry.phases:
-                results += node.run_phase(phase, logs)
-                if results[-1] is None and phase is not entry.phases[-1]:
-                    break
+            for case in selected:
+                results += run_case(case, node, logs)
         finally:
             if entry.after:
                 entry.after()
@@ -177,11 +258,16 @@ def run(name):
 
 
 def main(argv):
-    if len(argv) != 1 or argv[0] not in SCENARIOS:
-        raise SystemExit(f"Usage: runner.py SCENARIO, one of {', '.join(SCENARIOS)}")
-    if os.environ.get(MASKED) != "1":
-        return run_masked(argv[0])
-    return run(argv[0])
+    if not argv or argv[0] not in SCENARIOS:
+        raise SystemExit(f"Usage: runner.py SCENARIO [CASE...], one of {', '.join(SCENARIOS)}")
+    name, arguments = argv[0], argv[1:]
+    if REHEARSE in arguments:
+        # A rehearsal connects nowhere and needs no account
+        if arguments != [REHEARSE] or not scenario(name).rehearse:
+            raise SystemExit(f"{name} has no rehearsal")
+    elif os.environ.get(MASKED) != "1":
+        return run_masked(argv)
+    return run(name, arguments)
 
 
 if __name__ == "__main__":

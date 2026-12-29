@@ -54,15 +54,19 @@ enum Command {
         #[arg(long, value_delimiter = ',')]
         ids: Vec<String>,
     },
-    /// Places one EUR.USD order as a probe client ID and leaves it at TWS.
+    /// Places one EUR.USD or MES order as a probe client ID and leaves it at TWS.
     Place {
         #[arg(long)]
         client: i32,
         /// Sell instead of buy.
         #[arg(long)]
         sell: bool,
-        #[arg(long, default_value_t = 20_000.0)]
-        quantity: f64,
+        /// Trade this MES month instead of EUR.USD.
+        #[arg(long)]
+        mes: Option<place::Month>,
+        /// 20,000 for EUR.USD and 1 for MES without it.
+        #[arg(long)]
+        quantity: Option<f64>,
         /// Rest at this price instead of trading at the market.
         #[arg(long)]
         limit: Option<f64>,
@@ -96,6 +100,7 @@ async fn main() -> ExitCode {
         Command::Place {
             client,
             sell,
+            mes,
             quantity,
             limit,
             order_ref,
@@ -104,6 +109,7 @@ async fn main() -> ExitCode {
                 &Run::start("place"),
                 client,
                 sell,
+                mes,
                 quantity,
                 limit,
                 order_ref,

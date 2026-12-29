@@ -15,6 +15,7 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `... --timing-filled`             | The same for a filled order                            | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_listings`                 | What do the order lists show after a cancel?           | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_modify_refused --lse`     | Is an order still working after a refused modify?      | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_executions_days`          | Does TWS end the executions reply for 0 to 7 days?     | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_executions_time_filter`   | What does the executions time filter cut off?          | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_whatif`                   | What does a what-if order return, and is it an order?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_cancel_fill_race`         | What does a cancel that races a fill draw?             | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |

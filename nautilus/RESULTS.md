@@ -18,6 +18,9 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
 | `finished_while_disconnected` | An order that ends while the node is disconnected, then cancelled   | CONFIRMED    | 2026-12-29 |
 | `shared_reference`            | A node start meets two orders of another client with one `orderRef` | CONFIRMED    | 2026-12-29 |
 | `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | NOT OBSERVED | 2026-12-29 |
+| `fill_during_start`           | A fill that arrives between two of the node's startup reads         | REFUTED      | 2026-12-29 |
+| `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | REFUTED      | 2026-12-29 |
+| `held_order`                  | An order that TWS holds behind an order precaution                  | NOT RUN      | 2026-12-29 |
 | `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-29 |
 
 - **`finished_while_disconnected`**: the node cancels with `cancel_all_orders`, which sends the
@@ -31,6 +34,49 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
   not reached. TWS reported 949 as its Master API client ID and sent the fill to that client, and
   rust-ibapi 6.3.0 passes another client's live execution to no subscription. See
   `orders_master_client` in the [library results](../ibapi/RESULTS.md).
+
+## Fills during a start and while the node is down
+
+These runs used an adapter build without the changes for fills during a start, for combo leg fills
+made while the node is down, and for held orders.
+
+Two full runs of `fill_during_start` give the same verdicts. `other_before_completed` ran in the
+second one and once on its own:
+
+| Case                     | Verdict      | Node after the start                                              |
+| ------------------------ | ------------ | ----------------------------------------------------------------- |
+| `node_before_positions`  | CONFIRMED    | Matches TWS                                                       |
+| `node_after_positions`   | REFUTED      | Position 1, TWS 2: a synthetic `SELL 1` reverses the real fill    |
+| `node_before_completed`  | REFUTED      | Position 1, TWS 2: a synthetic `SELL 1` reverses the real fill    |
+| `node_after_reads`       | CONFIRMED    | Matches TWS                                                       |
+| `other_before_positions` | CONFIRMED    | Matches TWS                                                       |
+| `other_after_positions`  | REFUTED      | Position 1, TWS 2: a synthetic `BUY 1` beside both real fills     |
+| `other_before_completed` | REFUTED      | Position 1, TWS 2: the fill during the start is missing           |
+| `combo_before_positions` | REFUTED      | Legs 2 and -2, TWS 1 and -1: synthetic fills repeat the real ones |
+| `eurusd_lookback`        | NOT OBSERVED | The node does not start: error 322 on the executions request      |
+
+Three runs of `combo_fill_while_down`, with a persisted cache, give the same verdicts:
+
+| Case                 | Verdict | Node after the restart                                                      |
+| -------------------- | ------- | --------------------------------------------------------------------------- |
+| `filled_while_down`  | REFUTED | Synthetic leg fills of `EXTERNAL`, without TWS trade ID or commission       |
+| `live_leg_then_down` | REFUTED | The live fills stay; the fills made while down are synthetic, of `EXTERNAL` |
+
+- **Positions**: in `combo_fill_while_down`, the leg positions have the quantities that TWS has. The
+  spread order is `FILLED`, and a second restart changes nothing.
+- **Executions request**: in the later runs, TWS did not answer the 7-day executions request that
+  the adapter sends on connect for combo instruments. The start waits 30 s and warns. With a
+  reconciliation lookback of one day, TWS then refuses the next executions request with error 322,
+  and the node does not start. The probe `orders_executions_days` shows it without the adapter: TWS
+  sent the executions of the current day and no end for any request of 1 to 7 days, and ended a
+  request without days in 10 ms. In the morning of the same day a 7-day request had ended and
+  returned the executions of the day before. The cause in TWS is unknown.
+- **Cached external orders**: a restarted node with a persisted cache logs
+  `Failed to add external order to cache` for orders that the cache already holds.
+- **Not observed**: another client's live fill, which rust-ibapi 6.3.0 passes to no subscription,
+  and a position reply that lags an execution, which the relay cannot force.
+- **`held_order`**: only the rehearsal ran. A real run needs a person at TWS and an adapter with the
+  option that keeps a held order.
 
 ## Outage probes
 

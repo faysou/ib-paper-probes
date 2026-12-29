@@ -1,19 +1,28 @@
 """A paper LiveNode on the adapter, with a strategy that runs the steps of a phase."""
 
+import threading
 import time
 import traceback
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import nautilus_trader
 import orders
 import tws
 from nautilus_trader import model
 from nautilus_trader.adapters import interactive_brokers as ib
-from nautilus_trader.common import Environment, FileWriterConfig, LoggerConfig, LogLevel
-from nautilus_trader.live import LiveNode
+from nautilus_trader.common import (
+    CacheConfig,
+    Environment,
+    FileWriterConfig,
+    LoggerConfig,
+    LogLevel,
+)
+from nautilus_trader.infrastructure import RedisCacheConfig
+from nautilus_trader.live import LiveNode, LiveRiskEngineConfig
 from nautilus_trader.trading import Strategy, StrategyConfig
-from relay import Relay
-from runner import DATA_CLIENT_ID, EXEC_CLIENT_ID, VERDICTS
+from relay import AimRelay, Relay
+from runner import DATA_CLIENT_ID, EXEC_CLIENT_ID, STARTUP, VERDICTS
 
 WARMUP_SECONDS = 8
 
@@ -26,6 +35,7 @@ class Probe(Strategy):
         super().__init__(StrategyConfig(**config))
         self.model = model
         self.steps = list(phase.steps)
+        self.quotes = phase.quotes
         self.keep_orders = phase.keep_orders
         self.account_id = model.AccountId.from_str("IB-" + tws.account())
         self.client = model.ClientId.from_str("IB")
@@ -36,7 +46,11 @@ class Probe(Strategy):
         self.history = []
         self.memo = {}
         self.alerts = 0
-        self.relay = Relay(tws.HOST, tws.port()) if phase.relay else None
+        self.built = time.monotonic()
+        if phase.aim:
+            self.relay = AimRelay(tws.HOST, tws.port(), phase.aim)
+        else:
+            self.relay = Relay(tws.HOST, tws.port()) if phase.relay else None
 
     def later(self, seconds, action):
         self.alerts += 1
@@ -55,7 +69,9 @@ class Probe(Strategy):
             self.finish()
 
     def on_start(self):
-        self.subscribe_quotes(orders.instrument_id(model), client_id=self.client)
+        STARTUP["seconds"] = time.monotonic() - self.built
+        if self.quotes:
+            self.subscribe_quotes(orders.instrument_id(model), client_id=self.client)
         self.later(WARMUP_SECONDS, self.next_step)
 
     def next_step(self):
@@ -66,7 +82,35 @@ class Probe(Strategy):
         print(f"STEP {step.text}", flush=True)
         if step.act:
             step.act(self)
-        self.later(step.seconds, lambda: self.judge(step))
+        if step.prompt:
+            self.wait_for_person(step)
+        else:
+            self.later(step.seconds, lambda: self.judge(step))
+
+    def wait_for_person(self, step):
+        """Asks and waits for Enter on a thread, so that the node goes on meanwhile."""
+        print(f">>> {step.prompt}\a", flush=True)
+        answer = []
+
+        def ask():
+            try:
+                answer.append(input())
+            except EOFError:
+                answer.append(None)
+
+        def poll():
+            if not answer:
+                self.later(1, poll)
+            elif answer[0] is None:
+                print("  NOT OBSERVED: the input ended", flush=True)
+                self.results.append(None)
+                self.finish()
+            else:
+                self.memo["answer"] = answer[0].strip().lower()
+                self.later(step.seconds, lambda: self.judge(step))
+
+        threading.Thread(target=ask, daemon=True).start()
+        poll()
 
     def judge(self, step):
         result, evidence = step.check(self)
@@ -101,7 +145,7 @@ def build(phase, port, logs):
             currencies = [c for key, c in reader.account_values() if key == "NetLiquidation"]
         base_currency = model.Currency.from_str(currencies[0])
     provider = ib.InteractiveBrokersInstrumentProviderConfig(
-        load_ids={orders.instrument_id(model)},
+        load_ids={model.InstrumentId.from_str(i) for i in phase.instruments},
         convert_exchange_to_mic_venue=False,
     )
     data = ib.InteractiveBrokersDataClientConfig(
@@ -123,25 +167,36 @@ def build(phase, port, logs):
         fetch_all_open_orders=phase.all_orders,
         instrument_provider=provider,
         base_currency=base_currency,
+        **dict(phase.options),
     )
-    logging = {"stdout_level": LogLevel.ERROR, "is_colored": False}
+    level = LogLevel.WARNING if phase.warnings else LogLevel.ERROR
+    logging = {"stdout_level": level, "is_colored": False}
     if logs:
         logging["fileout_level"] = LogLevel.ERROR
         logging["file_config"] = FileWriterConfig(directory=logs, file_name="node")
-    return (
-        LiveNode.builder("IB-PROBE", model.TraderId.from_str("PROBE-001"), Environment.LIVE)
+    builder = (
+        LiveNode.builder("IB-PROBE", model.TraderId.from_str(phase.trader), Environment.LIVE)
         .with_logging(LoggerConfig(**logging))
         .with_reconciliation(True)
         .with_timeout_connection_secs(90)
         .with_delay_post_stop_secs(5)
         .add_data_client(None, ib.InteractiveBrokersDataClientFactory(), data)
         .add_exec_client(None, ib.InteractiveBrokersExecutionClientFactory(), execution)
-        .build()
     )
+    if phase.cache:
+        database = RedisCacheConfig(host=tws.HOST, port=phase.cache())
+        builder = builder.with_cache_config(CacheConfig()).with_cache_database_factory(database)
+    if phase.bypass_risk:
+        builder = builder.with_risk_engine_config(LiveRiskEngineConfig(bypass=True))
+    if phase.lookback_mins:
+        builder = builder.with_reconciliation_lookback_mins(phase.lookback_mins)
+    return builder.build()
 
 
 def run_phase(phase, logs):
     """Runs one node to the end and returns a result per step."""
+    if phase.before:
+        phase.before()
     strategy = Probe(phase)
     node = build(phase, strategy.relay.port if strategy.relay else tws.port(), logs)
     node.add_strategy(strategy)
@@ -151,6 +206,12 @@ def run_phase(phase, logs):
         node.dispose()
     missing = len(phase.steps) - len(strategy.results)
     return strategy.results + [None] * max(missing, 0)
+
+
+def extension_built():
+    """When the extension that runs was built, which the checkout's head does not tell."""
+    built = next(Path(nautilus_trader.__file__).parent.glob("_libnautilus*")).stat().st_mtime
+    return f"{datetime.fromtimestamp(built, UTC):%Y-%m-%dT%H:%MZ}"
 
 
 def log_check(logs):

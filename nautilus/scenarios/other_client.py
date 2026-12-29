@@ -34,5 +34,14 @@ def place(side, order_ref=None, limit=None):
     return int(placed[1]), placed[2]
 
 
+def place_mes(side, month, quantity=1):
+    """Trades MES of the `near` or `far` month at the market."""
+    args = ["place", "--client", str(CLIENT_ID), "--mes", month, "--quantity", str(quantity)]
+    args += ["--sell"] if side == "sell" else []
+    output = ibprobe(*args)
+    if not re.search(r"^PLACED .* status=Filled$", output, re.MULTILINE):
+        raise RuntimeError(f"The MES order of client {CLIENT_ID} did not fill")
+
+
 def cancel_all():
     ibprobe("cancel")

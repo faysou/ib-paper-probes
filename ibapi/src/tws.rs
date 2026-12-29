@@ -11,7 +11,7 @@ use ibapi::{Client, ClientBuilder, Error};
 use crate::run::Run;
 
 /// The API client ids the probes use.
-pub const CLIENT_IDS: RangeInclusive<i32> = 899..=929;
+pub const CLIENT_IDS: RangeInclusive<i32> = 898..=929;
 
 /// Paper TWS and paper IB Gateway. The live ports are refused.
 const PAPER_PORTS: [u16; 2] = [7497, 4002];
