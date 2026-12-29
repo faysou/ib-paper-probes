@@ -3,6 +3,7 @@ name: checks
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,8 +27,9 @@ jobs:
           pipx install ruff==0.17.7
       - run: ./scripts/check.sh
 
-  # The outage tool runs on macOS only. No job waits for this one, since a runner can be slow to come.
+  # The outage tool runs on macOS only. This job starts by hand, since macOS runners can be unavailable.
   macos:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
