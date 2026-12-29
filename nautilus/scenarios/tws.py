@@ -1,0 +1,144 @@
+"""The paper account guard and an independent reader of TWS orders, positions, and account values.
+
+It speaks the text protocol of server versions 100 to 178, so it shares no code with the adapter.
+"""
+
+import os
+import re
+import socket
+import struct
+import time
+
+HOST = "127.0.0.1"
+PAPER_PORTS = (7497, 4002)
+READER_CLIENT_ID = 950
+ACCOUNT_KEYS = ("CashBalance", "NetLiquidation", "AccruedCash")
+
+
+def port():
+    value = os.environ.get("TWS_PORT", "7497")
+    if value not in map(str, PAPER_PORTS):
+        raise SystemExit("TWS_PORT must be a paper port: 7497 (TWS) or 4002 (Gateway)")
+    return int(value)
+
+
+def account():
+    value = os.environ.get("TWS_ACCOUNT", "")
+    if not re.fullmatch(r"DU[0-9]+", value):
+        raise SystemExit("Set TWS_ACCOUNT to the code of your paper account")
+    return value
+
+
+class Tws:
+    """One API connection, open only when TWS manages exactly the configured paper account."""
+
+    def __init__(self, client_id=READER_CLIENT_ID):
+        self.account = account()
+        self.sock = socket.create_connection((HOST, port()), timeout=10)
+        self.sock.sendall(b"API\0")
+        self._send_frame(b"v100..178")
+        self.receive()
+        self.send("71", "2", str(client_id), "")
+        managed = ready = False
+        deadline = time.monotonic() + 20
+        while not (managed and ready):
+            if time.monotonic() > deadline:
+                raise SystemExit("TWS sent no complete handshake")
+            fields = self.receive()
+            if fields[0] == "15":
+                if [code for code in fields[2].split(",") if code] != [self.account]:
+                    raise SystemExit("TWS does not manage exactly the configured paper account")
+                managed = True
+            elif fields[0] == "9":
+                ready = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.sock.close()
+
+    def _read_exact(self, size):
+        data = bytearray()
+        while len(data) < size:
+            chunk = self.sock.recv(size - len(data))
+            if not chunk:
+                raise RuntimeError("TWS closed the connection")
+            data.extend(chunk)
+        return bytes(data)
+
+    def receive(self):
+        size = struct.unpack(">I", self._read_exact(4))[0]
+        if size > 4_000_000:
+            raise RuntimeError("TWS sent a frame of unexpected length")
+        return [
+            field.decode(errors="replace") for field in self._read_exact(size).split(b"\0")[:-1]
+        ]
+
+    def _send_frame(self, frame):
+        self.sock.sendall(struct.pack(">I", len(frame)) + frame)
+
+    def send(self, *fields):
+        self._send_frame(("\0".join(fields) + "\0").encode())
+
+    def until(self, end_id, timeout=30):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            fields = self.receive()
+            if fields[0] == end_id:
+                return
+            yield fields
+        raise SystemExit(f"TWS sent no end marker {end_id}")
+
+    def open_orders(self):
+        """Returns the open orders of every API client and of TWS itself (request 16)."""
+        self.send("16", "1")
+        orders = []
+        for fields in self.until("53"):
+            if fields[0] == "5":
+                orders.append(
+                    {
+                        "order_id": fields[1],
+                        "symbol": fields[3],
+                        "action": fields[13],
+                        "quantity": fields[14],
+                        "type": fields[15],
+                        "limit_price": fields[16],
+                        "client_id": fields[24],
+                    }
+                )
+        return orders
+
+    def positions(self):
+        """Returns {(symbol, security type, currency): quantity} of the non-zero positions."""
+        self.send("61", "1")
+        rows = {}
+        for fields in self.until("62"):
+            if fields[0] == "61" and float(fields[14]) != 0:
+                rows[(fields[4], fields[5], fields[11])] = float(fields[14])
+        self.send("64", "1")
+        return rows
+
+    def account_values(self):
+        """Returns {(key, currency): value} of the account download.
+
+        `NetLiquidation` comes once, in the base currency of the account.
+        """
+        values = {}
+        self.send("6", "2", "1", self.account)
+        for fields in self.until("54"):
+            if fields[0] == "6":
+                key = fields[2].removeprefix("$LEDGER-")
+                summary = key == fields[2]
+                if key in ACCOUNT_KEYS and summary == (key == "NetLiquidation"):
+                    values[(key, fields[4])] = fields[3]
+        self.send("6", "2", "0", self.account)
+        return values
+
+    def cancel_order(self, order_id):
+        self.send("4", "1", str(order_id), "")
+
+
+def open_orders():
+    with Tws() as tws:
+        return tws.open_orders()
