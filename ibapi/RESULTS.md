@@ -23,7 +23,7 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `market_data_historical_ticks`    | What do historical tick requests return?               | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_one_second_bars`     | Does a long range of one-second bars come back whole?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `farm_hmds_inactive`              | Does an idle HMDS farm report 2107?                    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_api_hold`                 | Does TWS hold the first API order after a restart?     | Not run     | -          | -           | -           |
+| `orders_api_hold`                 | Does TWS hold an API order until a window is answered? | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_master_client`            | Which clients receive another client's live execution? | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `link_short_cut`                  | Does a very short cut bring a 1102 with no 1100?       | Not run     | -          | -           | -           |
 | `link_long_outage`                | Does a long outage end in 1102 or 1101?                | Not run     | -          | -           | -           |
@@ -44,10 +44,23 @@ The code of a cancel of a finished order:
 - Not settled: where the limits lie between those times, and whether they depend on the TWS version
   or the order. Server 223 answered 10148 after a reconnect, at a delay that was not recorded.
 
-An order held by a precaution is another case, seen in a run of an earlier form of
-`orders_api_hold` on 2026-12-29. With a stock Size Limit of 1, TWS held an AAPL order (`ApiPending`,
-notice 383). The cancel drew `Cancelled`, 202 "Order was discarded", and 161, with a permanent ID:
-TWS drops such an order for good.
+An API order held by an order precaution (`orders_api_hold`), with "Bypass Order Precautions for API
+Orders" off:
+
+- **EUR.USD, 1% below the market, first order after a TWS restart**: TWS sent it 0.4 s after
+  `ApiPending`, and no window opened. A restart alone does not make TWS hold orders.
+- **MES, 2% below the market, no market data subscription for it** (`--future`): `ApiPending`, then
+  error 354, "You are trying to submit an order without having market data for this instrument". No
+  window opened, and the open orders request listed the order as `ApiPending`. The cancel drew
+  `Cancelled` with a permanent ID, 202 "Order was discarded", and 161, and TWS did not send the order in
+  the next 3 minutes.
+- **2026-12-28, the same MES order placed by another program**: TWS opened a window within 0.1 s and
+  sent no error. It held that order and every later API order until someone answered the window
+  2 h 27 min later. The window's text was not recorded, and why TWS opened one that day is not settled.
+
+An earlier form of `orders_api_hold` saw the size precaution on 2026-12-29. With a stock Size Limit
+of 1, TWS held an AAPL order (`ApiPending`, notice 383). The cancel drew `Cancelled`, 202 "Order was
+discarded", and 161, with a permanent ID: TWS drops such an order for good.
 
 Another client's live execution:
 
@@ -67,4 +80,3 @@ Not run:
 - The probes that need a network cut or a TWS restart, including `orders_held --restart`,
   `orders_held --outage`, `positions_cancel_and_outage --outage`, and `farm_hmds_inactive --cut`.
   Their session scripts were only rehearsed with `--dry-run`.
-- `orders_api_hold`, which needs a person at TWS.

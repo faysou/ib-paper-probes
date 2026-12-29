@@ -93,7 +93,7 @@ printed evidence shows what TWS sent.
 | `orders_pending_1104`            | Network cut | What becomes of orders sent while TWS has lost its link?            |
 | `orders_listing_held_reply`      | Network cut | When are order lists requested during an outage answered?           |
 | `connect_restart_refusal`        | TWS restart | How does TWS refuse connections across a restart?                   |
-| `orders_api_hold`                | A person    | Does TWS hold the first API order after a restart for a window?     |
+| `orders_api_hold`                | A person    | Does TWS hold an API order until someone answers a window?          |
 | `orders_master_client`           | FX open     | Which clients receive another client's live execution?              |
 
 Notes:
@@ -113,8 +113,8 @@ Notes:
 ## Held API orders
 
 `orders_api_hold` needs a person at TWS for about 10 minutes, a TWS restart included. It asks
-whether TWS, with the order precautions on, holds the first API order after a restart until someone
-answers a TWS window, and what becomes of an order cancelled while it is held.
+whether TWS, with the order precautions on, holds an API order until someone answers a TWS window,
+and what becomes of an order cancelled while it is held.
 
 Rehearse first. This goes through every prompt, connects to nothing, and places no order:
 
@@ -126,6 +126,12 @@ Then run it, and do what each prompt says:
 
 ```bash
 cargo run -- run orders_api_hold
+```
+
+With `--future` the probe places BUY 1 MES 2% below the market instead, and step 2 does not apply:
+
+```bash
+cargo run -- run orders_api_hold --future
 ```
 
 1. Under Global Configuration > API > Precautions, clear "Bypass Order Precautions for API Orders",
@@ -142,7 +148,7 @@ cargo run -- run orders_api_hold
   cancels the order, and ends.
 - No prompt times out. The probe watches the order for 30 s after the cancel, and for 2 minutes
   after your answer.
-- If you stop the probe early, run `cargo run -- cancel`, cancel any EUR.USD order it left in TWS,
+- If you stop the probe early, run `cargo run -- cancel`, cancel any EUR.USD or MES order it left in TWS,
   and tick the setting again.
 
 ## Network cuts and TWS restarts

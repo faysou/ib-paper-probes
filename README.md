@@ -71,7 +71,7 @@ The parts have their own guides and results:
 | `orders_pending_1104`            | network cut     | Orders sent during an outage, and the 1104 pending list |
 | `orders_listing_held_reply`      | network cut     | Order lists requested during an outage                  |
 | `connect_restart_refusal`        | TWS restart     | New connections across a TWS restart                    |
-| `orders_api_hold`                | a person at TWS | The first API order after a TWS restart                 |
+| `orders_api_hold`                | a person at TWS | An API order held until a TWS window is answered        |
 | `orders_master_client`           | FX open         | Who receives another client's live execution            |
 
 ### NautilusTrader adapter

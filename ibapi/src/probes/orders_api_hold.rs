@@ -1,17 +1,18 @@
-//! Whether TWS holds the first API order after a restart until someone answers a TWS window, with
-//! the order precautions on, and what becomes of an order cancelled while it is held.
+//! Whether TWS, with the order precautions on, holds an API order until someone answers a TWS
+//! window, and what becomes of an order cancelled while it is held.
 
 use std::io::IsTerminal;
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
+use ibapi::contracts::Contract;
 use ibapi::market_data::historical::{BarSize, ToDuration, WhatToShow};
 use ibapi::orders::{Action, ApiOnly};
 use ibapi::subscriptions::SubscriptionItem;
 use ibapi::{Client, Error};
 
 use super::Outcome;
-use crate::instruments::eurusd;
+use crate::instruments::{eurusd, mes_months};
 use crate::net::{self, Operator};
 use crate::orders::{self, is_working, next_before};
 use crate::probe::{Args, Need, Probe};
@@ -21,37 +22,40 @@ use crate::updates::Updates;
 use crate::verdict::{Finding, Verdict};
 
 const CLIENT: i32 = 927;
-const QUANTITY: f64 = 20_000.0;
 const WAIT: Duration = Duration::from_secs(5);
 const AFTER_CANCEL: Duration = Duration::from_secs(30);
 const AFTER_ANSWER: Duration = Duration::from_secs(120);
 const RESTART_WAIT: Duration = Duration::from_secs(600);
 const REHEARSE: &str = "--rehearse";
+const FUTURE: &str = "--future";
 
 pub const PROBE: Probe = Probe {
     name: "orders_api_hold",
-    question: "With the order precautions on, does TWS hold the first API order after a restart until someone answers a TWS window?",
+    question: "With the order precautions on, does TWS hold an API order until someone answers a TWS window?",
     steps: &[
-        "untick \"Bypass Order Precautions for API Orders\", then restart TWS",
-        "place a EUR.USD buy limit below the market and say whether TWS opened a window",
+        "untick \"Bypass Order Precautions for API Orders\", then restart TWS (no restart with --future)",
+        "place a buy limit below the market and say whether TWS opened a window",
         "cancel the order by the API and watch for 30 s",
         "answer the window, and watch for 2 minutes",
         "tick the setting again",
     ],
-    expected: "open: on 2026-12-28 TWS held every API order without a reply until someone answered a window, and orders whose cancel had drawn ApiCancelled then worked",
-    places: "one EUR.USD BUY 20,000 limit 1% below the market; cancelled",
+    expected: "open: on 2026-12-28 TWS opened a window with an MES buy limit 2% below the market, held every later API order until someone answered it, and then worked orders whose cancel had drawn ApiCancelled; on 2026-12-29 it sent a EUR.USD order after a restart at once, and held the MES order with error 354 and no window",
+    places: "one EUR.USD BUY 20,000 limit 1% below the market, or with --future one MES BUY 1 limit 2% below it; cancelled",
     duration: "about 10 minutes with a person at TWS, a TWS restart included",
     needs: Need::Operator,
-    options: &[(
-        REHEARSE,
-        "go through every prompt without connecting to TWS or placing an order",
-    )],
+    options: &[
+        (
+            REHEARSE,
+            "go through every prompt without connecting to TWS or placing an order",
+        ),
+        (FUTURE, "place an MES order, without a TWS restart"),
+    ],
     clients: &[CLIENT],
 };
 
 const UNTICK: &str = "In TWS open Global Configuration > API > Precautions, untick \"Bypass Order Precautions for API Orders\", and click Apply, then OK. Leave the size limits as they normally are. Then press Enter.";
 const RESTART: &str = "Now restart TWS: File > Exit, start it again, and log in to the paper account. Click nothing in any window TWS opens after the login. The probe notices the restart by itself and waits up to 10 minutes.";
-const PLACE: &str = "TWS is back. Keep it on screen, and click nothing in it until asked. Press Enter: the probe places the first order.";
+const PLACE: &str = "Keep TWS on screen, and click nothing in it until asked. Press Enter: the probe places the order.";
 const WINDOW: &str = "Look at TWS. Is a window open that waits for an answer? Do not answer it yet. Type y or n and press Enter.";
 const TITLE: &str = "Type the window's title or first line, and press Enter.";
 const ANSWER: &str = "Now answer that window so that it goes ahead (Yes, OK, Accept, or Transmit). Type the button you clicked and press Enter, or n if you clicked nothing.";
@@ -95,7 +99,7 @@ fn hold_of(states: &[(String, i64)], codes: &[i32]) -> Option<bool> {
     (!refused).then_some(!sent)
 }
 
-const HELD: &str = "TWS holds the first API order after a restart";
+const HELD: &str = "TWS holds the API order";
 const OPENED: &str = "TWS opens a window for that order";
 const CANCELLED: &str =
     "A cancel of the held order answers ApiCancelled with permanent id 0";
@@ -207,30 +211,67 @@ async fn restarted(run: &Run) -> bool {
     true
 }
 
-/// 1% below the last EUR.USD midpoint, on the 0.00005 grid, so that the order rests.
-async fn resting_price(run: &Run, client: &Client) -> Result<f64, Error> {
-    let deadline = Instant::now() + Duration::from_secs(120);
-    loop {
-        let bars = client
-            .historical_data(&eurusd(), BarSize::Hour)
-            .what_to_show(WhatToShow::MidPoint)
-            .duration(5.days())
-            .fetch()
-            .await;
-        match bars {
-            Ok(data) => {
-                if let Some(bar) = data.bars.last() {
-                    return Ok((bar.close * 0.99 * 20_000.0).floor() / 20_000.0);
+/// What the probe buys.
+struct Ticket {
+    contract: Contract,
+    quantity: f64,
+    /// The limit as a share of the last midpoint, so that the order rests.
+    share: f64,
+    /// Price steps per unit of price.
+    steps: f64,
+}
+
+impl Ticket {
+    fn forex() -> Self {
+        Self {
+            contract: eurusd(),
+            quantity: 20_000.0,
+            share: 0.99,
+            steps: 20_000.0,
+        }
+    }
+
+    /// The nearest MES month.
+    async fn future(client: &Client) -> Result<Self, Error> {
+        let [contract, _] = mes_months(client).await?;
+        Ok(Self {
+            contract,
+            quantity: 1.0,
+            share: 0.98,
+            steps: 4.0,
+        })
+    }
+
+    fn limit_at(&self, midpoint: f64) -> f64 {
+        (midpoint * self.share * self.steps).floor() / self.steps
+    }
+
+    async fn resting_price(&self, run: &Run, client: &Client) -> Result<f64, Error> {
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            let bars = client
+                .historical_data(&self.contract, BarSize::Hour)
+                .what_to_show(WhatToShow::MidPoint)
+                .duration(5.days())
+                .fetch()
+                .await;
+            match bars {
+                Ok(data) => {
+                    if let Some(bar) = data.bars.last() {
+                        return Ok(self.limit_at(bar.close));
+                    }
                 }
+                // The data farms take a while to connect after a login
+                Err(e) if Instant::now() < deadline => {
+                    run.line("tws", format!("no price yet: {e}"));
+                }
+                Err(e) => return Err(e),
             }
-            // The data farms take a while to connect after a login
-            Err(e) if Instant::now() < deadline => run.line("tws", format!("no price yet: {e}")),
-            Err(e) => return Err(e),
+            if Instant::now() >= deadline {
+                return Err(Error::InvalidArgument("no price".into()));
+            }
+            tokio::time::sleep(Duration::from_secs(5)).await;
         }
-        if Instant::now() >= deadline {
-            return Err(Error::InvalidArgument("no EUR.USD price".into()));
-        }
-        tokio::time::sleep(Duration::from_secs(5)).await;
     }
 }
 
@@ -285,25 +326,25 @@ async fn watch(
     Ok(states)
 }
 
-/// Places the order and takes it through the steps after the restart.
+/// Places the order and takes it through the steps after the setting is changed.
 async fn take(
     run: &Run,
     client: &Client,
     updates: &Updates,
     operator: &mut Operator,
+    ticket: &Ticket,
 ) -> Result<Vec<Finding>, Error> {
-    let price = resting_price(run, client).await?;
+    let price = ticket.resting_price(run, client).await?;
     if operator.ask(PLACE, &[]).await.is_none() {
         return Ok(unreached("the input ended"));
     }
     let mut seen = Seen::default();
-    let order = orders::limit(Action::Buy, QUANTITY, price);
+    let order = orders::limit(Action::Buy, ticket.quantity, price);
     let id = client.next_order_id();
     let placed = Instant::now();
-    let contract = eurusd();
     // A listing right behind the placement is what shows a held order as ApiPending
     let (replies, early) = tokio::join!(
-        orders::place(run, client, id, &contract, &order, WAIT),
+        orders::place(run, client, id, &ticket.contract, &order, WAIT),
         orders::open_states(client, id)
     );
     let replies = replies?;
@@ -314,7 +355,8 @@ async fn take(
     codes.extend(updates.codes(id, placed));
     seen.held = hold_of(&states, &codes);
     let held = vec![format!(
-        "order {id} at {price}: listed at once {early:?}; statuses {states:?}; codes {codes:?}"
+        "{} order {id} at {price}: listed at once {early:?}; statuses {states:?}; codes {codes:?}",
+        ticket.contract.symbol
     )];
 
     seen.window = operator.ask(WINDOW, &["y", "n"]).await.unwrap_or_default();
@@ -378,23 +420,32 @@ pub async fn run(run: Run, args: Args) -> Outcome {
         return Ok(unreached("no terminal: a person has to act in TWS"));
     }
     let mut operator = Operator::spawn(&run);
-    let client = tws::connect(&run, CLIENT).await?;
+    let mut client = tws::connect(&run, CLIENT).await?;
     let ready = unticked(&run, &client, &mut operator).await?;
-    client.disconnect().await;
     if !ready {
+        client.disconnect().await;
         return Ok(unreached(
             "Bypass Order Precautions for API Orders is still ticked",
         ));
     }
-    if !restarted(&run).await {
-        return Ok(unreached("no TWS restart seen"));
+    let future = args.has(FUTURE);
+    if !future {
+        client.disconnect().await;
+        if !restarted(&run).await {
+            return Ok(unreached("no TWS restart seen"));
+        }
+        client = tws::connect_retrying(&run, CLIENT, RESTART_WAIT).await?;
     }
-    let client = tws::connect_retrying(&run, CLIENT, RESTART_WAIT).await?;
     let findings = if unticked(&run, &client, &mut operator).await? {
         let updates = Updates::watch(&run, &client, "client").await?;
-        take(&run, &client, &updates, &mut operator).await?
+        let ticket = if future {
+            Ticket::future(&client).await?
+        } else {
+            Ticket::forex()
+        };
+        take(&run, &client, &updates, &mut operator, &ticket).await?
     } else {
-        unreached("Bypass Order Precautions for API Orders is ticked after the restart")
+        unreached("Bypass Order Precautions for API Orders is ticked again")
     };
     operator.ask(RESTORE, &[]).await;
     let (_, bypass) = tws::api_settings(&client).await?;
@@ -425,6 +476,18 @@ mod tests {
             answer: answer.into(),
             ..Seen::default()
         }
+    }
+
+    #[test]
+    fn the_limit_rests_below_the_midpoint_on_the_price_grid() {
+        let future = Ticket {
+            contract: Contract::default(),
+            quantity: 1.0,
+            share: 0.98,
+            steps: 4.0,
+        };
+        assert_eq!(future.limit_at(7458.625), 7309.25);
+        assert_eq!(Ticket::forex().limit_at(1.067105), 1.0564);
     }
 
     #[test]

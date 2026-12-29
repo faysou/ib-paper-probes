@@ -37,6 +37,24 @@ pub fn smart_stock(symbol: &str, primary_exchange: &str, currency: &str) -> Cont
     }
 }
 
+/// The two nearest MES months.
+pub async fn mes_months(client: &Client) -> Result<[Contract; 2], Error> {
+    let query = Contract {
+        symbol: "MES".into(),
+        security_type: Some(SecurityType::Future),
+        exchange: Exchange::from("CME"),
+        currency: Currency::from("USD"),
+        ..Default::default()
+    };
+    let mut details = client.contract_details(&query).fetch().await?;
+    details.retain(|d| d.contract.trading_class == "MES");
+    details.sort_by_key(|d| d.contract_month.as_ref().map(ToString::to_string));
+    match &details[..] {
+        [near, far, ..] => Ok([near.contract.clone(), far.contract.clone()]),
+        _ => Err(Error::InvalidArgument("fewer than two MES months".into())),
+    }
+}
+
 /// A contract's details and the `(low edge, increment)` rows of its market rule.
 pub async fn details_with_rule(
     client: &Client,

@@ -1,12 +1,12 @@
 use std::time::{Duration, Instant};
 
-use ibapi::contracts::{ComboLeg, Contract, Currency, Exchange, LegAction, SecurityType};
+use ibapi::contracts::{ComboLeg, Contract, LegAction, SecurityType};
 use ibapi::orders::{Action, ExecutionFilter, Executions};
 use ibapi::subscriptions::SubscriptionItem;
 use ibapi::{Client, Error};
 
 use super::Outcome;
-use crate::instruments::positions;
+use crate::instruments::{mes_months, positions};
 use crate::orders::{self, market, next_before};
 use crate::probe::{Args, Need, Probe};
 use crate::run::Run;
@@ -27,18 +27,6 @@ pub const PROBE: Probe = Probe {
     options: &[],
     clients: &[CLIENT],
 };
-
-/// The two nearest MES months.
-async fn months(client: &Client) -> Result<[Contract; 2], Error> {
-    let query = Contract { symbol: "MES".into(), security_type: Some(SecurityType::Future), exchange: Exchange::from("CME"), currency: Currency::from("USD"), ..Default::default() };
-    let mut details = client.contract_details(&query).fetch().await?;
-    details.retain(|d| d.contract.trading_class == "MES");
-    details.sort_by_key(|d| d.contract_month.as_ref().map(ToString::to_string));
-    match &details[..] {
-        [near, far, ..] => Ok([near.contract.clone(), far.contract.clone()]),
-        _ => Err(Error::InvalidArgument("fewer than two MES months".into())),
-    }
-}
 
 struct Execution {
     order_id: i32,
@@ -75,7 +63,7 @@ pub async fn run(run: Run, _args: Args) -> Outcome {
     const COMMISSION: &str = "Commission reports come for the leg executions only";
     let client = tws::connect(&run, CLIENT).await?;
     let _updates = Updates::watch(&run, &client, "client").await?;
-    let [near, far] = months(&client).await?;
+    let [near, far] = mes_months(&client).await?;
     let before = positions(&run, &client, "before").await;
     let leg = |contract: &Contract, action| ComboLeg { contract_id: contract.contract_id, ratio: 1, action, exchange: "CME".into(), ..Default::default() };
     let spread = Contract {
