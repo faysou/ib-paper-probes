@@ -9,8 +9,10 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `positions_cancel_and_outage`     | Does cancelPositions stop the reply it cancels?        | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_held`                     | What does TWS do with a held order?                    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_held_linked`              | How do held parents and a refused bracket stop act?    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_cancel_refusals`          | Which code answers a cancel of a finished order?       | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_cancel_refusals --filled` | The same for a filled order                            | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_refusals`          | Which code answers a cancel of a finished order?       | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_refusals --filled` | The same for a filled order                            | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_refusals --timing` | Until when does a cancelled order draw 10148?          | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `... --timing-filled`             | The same for a filled order                            | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_listings`                 | What do the order lists show after a cancel?           | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_modify_refused --lse`     | Is an order still working after a refused modify?      | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_executions_time_filter`   | What does the executions time filter cut off?          | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
@@ -29,16 +31,22 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `orders_listing_held_reply`       | When are lists requested in an outage answered?        | Not run     | -          | -           | -           |
 | `connect_restart_refusal`         | How does TWS refuse connections across a restart?      | Not run     | -          | -           | -           |
 
-What the refuted claims saw:
+The code of a cancel of a finished order:
 
-- `orders_cancel_refusals`: the run expected 10148 from a new connection's cancel of an order
-  finished on an earlier one. It answered 10147 (not found), for a cancelled order and for a filled
-  one. Server 223 answered 10148 with the state. The probe now expects 10147 on server 228.
+- TWS answers by the time since the order ended, not by the connection. It answers 10148 with the
+  state at first, and 10147 (not found) later.
+- A cancelled order drew 10148 up to 8 s after its `Cancelled` status, either code at 10 s, and
+  10147 from 15 s. A filled order drew 10148 up to 20 s after `Filled`, and 10147 from 48 s.
+- A server time request, an open orders request, and another order's cancel or placement in between
+  changed neither answer.
+- A held order that its cancel discarded drew 10148 on a new connection 19 s later.
+- Not settled: where the limits lie between those times, and whether they depend on the TWS version
+  or the order. Server 223 answered 10148 after a reconnect, at a delay that was not recorded.
 
 Limits of a verdict:
 
-- `orders_held`: the run did not request the open orders within 100 ms of a placement. The probe
-  has a claim for that.
+- `orders_held`: an open orders request within 100 ms of a held placement drew a status-only
+  `ApiPending` with permanent ID 0 in 3 of 5 requests.
 - `farm_hmds_inactive`: other programs used the same TWS during the run, so the farms may not have
   been idle for the whole 40 minutes.
 

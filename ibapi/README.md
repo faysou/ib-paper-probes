@@ -102,6 +102,8 @@ Notes:
   `positions_cancel_and_outage` has `--outage`, and `farm_hmds_inactive` has `--cut`.
 - `orders_cancel_refusals --filled` and `orders_modify_refused --lse` add cases that need FX or LSE
   open. `orders_modify_refused` also reads Tokyo and London bars.
+- `orders_cancel_refusals --timing` and `--timing-filled` run only a series of second cancels at
+  longer and longer delays after the order ended, to find when 10148 turns into 10147.
 - A probe that lacks a market data permission reports the claim as `NOT OBSERVED`.
 - Non-US stocks are routed through SMART, since TWS can refuse a directly routed order with 10311.
 
