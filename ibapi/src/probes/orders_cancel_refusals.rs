@@ -21,11 +21,13 @@ pub const PROBE: Probe = Probe {
     steps: &[
         "cancel a working order",
         "cancel a working order twice, 1 ms apart",
-        "reconnect with the same client id and cancel an order cancelled before",
+        "cancel an order again after it finished",
+        "cancel a held order, which discards it",
+        "reconnect with the same client id and cancel both again",
         "with --filled: cancel a filled order, then cancel it again after a reconnect",
     ],
-    expected: "a working order's cancel draws Cancelled and 202 and no 161; a second cancel in flight draws 10148; a new connection's cancel of a finished order drew 10148 on server 223 and 10147 on server 228",
-    places: "AAPL BUY 1 LMT 1.00; with --filled a EUR.USD market buy of 20000 and its sell",
+    expected: "on server 228: a working order's cancel draws Cancelled and 202 and no 161; a later cancel on the same connection draws 10148; a new connection's cancel draws 10147 for an order that worked and finished (server 223 answered 10148) and 10148 for a held order its cancel discarded (both)",
+    places: "AAPL BUY 1 LMT 1.00, resting or held; with --filled a EUR.USD market buy of 20000 and its sell",
     duration: "1 minute",
     needs: Need::Nothing,
     options: &[("--filled", "also cancel a filled order; needs FX open")],
@@ -80,12 +82,31 @@ pub async fn run(run: Run, args: Args) -> Outcome {
         [format!("first cancel: {first:?}; second: {second:?}")].into_iter().chain(evidence).collect(),
     ));
 
+    let (drawn, evidence) = cancel(&run, &client, working).await?;
+    findings.push(Finding::new(
+        "A later cancel on the same connection of an order that worked and was cancelled answers 10148",
+        first_is(&drawn, "10148"),
+        evidence,
+    ));
+
+    let (contract, order) = far_limit(false);
+    let held = client.next_order_id();
+    orders::place(&run, &client, held, &contract, &order, WAIT).await?;
+    let (discard, _) = cancel(&run, &client, held).await?;
+
     client.disconnect().await;
     tokio::time::sleep(Duration::from_secs(3)).await;
     let client = tws::connect(&run, CLIENT).await?;
     let (drawn, evidence) = cancel(&run, &client, working).await?;
     findings.push(Finding::new(
-        "A new connection's cancel of an order cancelled on an earlier one answers 10148, not 10147",
+        "A new connection's cancel of an order that worked and was cancelled on an earlier one answers 10147 (server 228; server 223 answered 10148)",
+        first_is(&drawn, "10147"),
+        evidence,
+    ));
+    let (drawn, mut evidence) = cancel(&run, &client, held).await?;
+    evidence.insert(0, format!("held order {held}, discarded on the earlier connection: {discard:?}"));
+    findings.push(Finding::new(
+        "A new connection's cancel of a held order that its cancel discarded answers 10148 (servers 223 and 228)",
         first_is(&drawn, "10148"),
         evidence,
     ));
@@ -100,7 +121,7 @@ pub async fn run(run: Run, args: Args) -> Outcome {
 
 async fn filled(run: &Run, client: Client) -> Outcome {
     const SAME: &str = "A cancel of a filled order answers 10148 state Filled";
-    const NEW: &str = "So does a new connection's cancel of it";
+    const NEW: &str = "A new connection's cancel of a filled order answers 10147 (server 228; server 223 answered 10148)";
     let before = instruments::positions(run, &client, "before").await;
     let contract = eurusd();
     let buy = client.next_order_id();
@@ -121,7 +142,7 @@ async fn filled(run: &Run, client: Client) -> Outcome {
     tokio::time::sleep(Duration::from_secs(3)).await;
     let client = tws::connect(run, CLIENT).await?;
     let (drawn, evidence) = cancel(run, &client, buy).await?;
-    findings.push(Finding::new(NEW, first_is(&drawn, "10148"), evidence));
+    findings.push(Finding::new(NEW, first_is(&drawn, "10147"), evidence));
     client.disconnect().await;
     Ok(findings)
 }

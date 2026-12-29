@@ -204,6 +204,26 @@ pub async fn cancel(
     Ok(replies)
 }
 
+/// The status and permanent id of each row an own-client open order list holds for `order_id`,
+/// status-only rows included, which [`list`] leaves out.
+pub async fn open_states(client: &Client, order_id: i32) -> Result<Vec<(String, i64)>, Error> {
+    let mut open = client.open_orders().await?;
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let mut states = Vec::new();
+    while let Some(item) = next_before(&mut open, deadline).await {
+        match item? {
+            SubscriptionItem::Data(Orders::OrderStatus(s)) if s.order_id == order_id => {
+                states.push((s.status.to_string(), s.perm_id));
+            }
+            SubscriptionItem::Data(Orders::OpenOrder(d)) if d.order.order_id == order_id => {
+                states.push((d.order_state.status.to_string(), d.order.perm_id));
+            }
+            _ => {}
+        }
+    }
+    Ok(states)
+}
+
 /// Which order listing to request.
 #[derive(Clone, Copy, Debug)]
 pub enum Listing {

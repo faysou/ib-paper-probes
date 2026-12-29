@@ -31,12 +31,14 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 
 What the refuted claims saw:
 
-- `orders_cancel_refusals`: a new connection's cancel of an order finished on an earlier connection
-  answered 10147 (not found), for a cancelled order and for a filled one. Server 223 answered 10148
-  with the state.
+- `orders_cancel_refusals`: the run expected 10148 from a new connection's cancel of an order
+  finished on an earlier one. It answered 10147 (not found), for a cancelled order and for a filled
+  one. Server 223 answered 10148 with the state. The probe now expects 10147 on server 228.
 
 Limits of a verdict:
 
+- `orders_held`: the run did not request the open orders within 100 ms of a placement. The probe
+  has a claim for that.
 - `farm_hmds_inactive`: other programs used the same TWS during the run, so the farms may not have
   been idle for the whole 40 minutes.
 

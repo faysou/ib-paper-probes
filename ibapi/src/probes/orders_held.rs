@@ -18,6 +18,7 @@ const PLACER: i32 = 902;
 const OTHER: i32 = 903;
 const REPLY_WAIT: Duration = Duration::from_secs(5);
 const DISCARD: [&str; 3] = ["Cancelled", "202", "161"];
+const EARLY_TRIES: usize = 5;
 
 pub const PROBE: Probe = Probe {
     name: "orders_held",
@@ -28,9 +29,10 @@ pub const PROBE: Probe = Probe {
         "place another, reconnect with the same client id, cancel it",
         "cancel a held order from a second client id",
         "send an unrelated transmitting order, then resend the held id with transmit true",
+        "place five more, requesting the open orders right behind each placement",
         "with --restart or --outage: the same across a TWS restart, or during a network cut",
     ],
-    expected: "no frames and no list row; cancel answers Cancelled, 202, 161, a second cancel 10148; only resending its own id releases it",
+    expected: "on server 228: no frames and no list row 3 s after the placement; cancel answers Cancelled, 202, 161, a second cancel 10148; only resending its own id releases it; an open-orders request within 100 ms of the placement can draw a status-only ApiPending with permanent id 0",
     places: "AAPL BUY 1 LMT 1.00, held or resting; all cancelled",
     duration: "1 minute; with --restart or --outage a few minutes",
     needs: Need::Nothing,
@@ -112,7 +114,7 @@ pub async fn run(run: Run, args: Args) -> Outcome {
     let mut evidence = vec![format!("order {h1} placed held: statuses in 3 s {frames:?}")];
     evidence.extend(listed.lines);
     findings.push(Finding::new(
-        "A held order gets no status frame and is absent from the open, all-open and completed lists",
+        "A held order gets no status frame and is absent from the open, all-open and completed lists 3 s after its placement",
         Verdict::judge(frames.is_empty() && listed.complete && !listed.found, listed.found || !frames.is_empty()),
         evidence,
     ));
@@ -186,12 +188,47 @@ pub async fn run(run: Run, args: Args) -> Outcome {
         cancel(&run, &client, &updates, id).await?;
     }
 
+    let (rows, evidence) = listed_early(&run, &client).await?;
+    findings.push(Finding::new(
+        "An open-orders request within 100 ms of a held placement can draw a status-only ApiPending with permanent id 0",
+        early_listing(&rows),
+        evidence,
+    ));
+
     if args.has("--restart") {
         findings.extend(across_restart(&run, client, updates, Duration::from_secs(args.value("--restart-wait", 900))).await?);
     } else {
         client.disconnect().await;
     }
     Ok(findings)
+}
+
+/// The status and permanent id rows that open-orders requests right behind held placements carry
+/// for them, with evidence lines.
+async fn listed_early(run: &Run, client: &Client) -> Result<(Vec<(String, i64)>, Vec<String>), Error> {
+    let mut rows = Vec::new();
+    let mut evidence = Vec::new();
+    for _ in 0..EARLY_TRIES {
+        let (contract, order) = far_limit(false);
+        let id = client.next_order_id();
+        // `join!` polls the placement first, so its frame is sent ahead of the listing request
+        let (placed, states) = tokio::join!(
+            orders::place(run, client, id, &contract, &order, Duration::from_secs(1)),
+            orders::open_states(client, id)
+        );
+        placed?;
+        let states = states?;
+        evidence.push(format!("order {id}: {states:?}"));
+        rows.extend(states);
+        orders::cancel(run, client, id, Duration::from_secs(1)).await?;
+    }
+    Ok((rows, evidence))
+}
+
+/// TWS does not draw the row on every try, so a run without one settles nothing.
+fn early_listing(rows: &[(String, i64)]) -> Verdict {
+    let pending = |(status, perm_id): &(String, i64)| status == "ApiPending" && *perm_id == 0;
+    Verdict::judge(!rows.is_empty() && rows.iter().all(pending), !rows.iter().all(pending))
 }
 
 /// A held and a resting order placed before a TWS restart.
@@ -293,4 +330,25 @@ async fn during_outage(run: &Run) -> Outcome {
     findings.push(Finding::new(AFTER, Verdict::judge(restored.is_some() && !found, found), evidence));
     client.disconnect().await;
     Ok(findings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verdict_of_an_early_listing() {
+        let case = |rows: &[(&str, i64)]| {
+            early_listing(
+                &rows
+                    .iter()
+                    .map(|(status, perm_id)| ((*status).into(), *perm_id))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(case(&[]), Verdict::NotObserved);
+        assert_eq!(case(&[("ApiPending", 0)]), Verdict::Confirmed);
+        assert_eq!(case(&[("ApiPending", 0), ("ApiPending", 7)]), Verdict::Refuted);
+        assert_eq!(case(&[("PreSubmitted", 0)]), Verdict::Refuted);
+    }
 }
