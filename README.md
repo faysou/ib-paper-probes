@@ -115,8 +115,9 @@ see [integration](https://github.com/wboayue/rust-ibapi/tree/main/integration).
 
 ## Checks
 
-`scripts/check.sh` runs the offline checks: format, lint, build, unit and replay tests, and a scan
-for private values. It needs no TWS. CI runs it on every push. Before you publish your own results,
+`scripts/check.sh` runs the offline checks on Linux or macOS: format, lint, build, unit and replay
+tests, and a scan for private values. It needs no TWS. CI runs it on Linux on every push, and runs
+`scripts/check_outage.sh` on macOS, where the outage tool runs. Before you publish your own results,
 run `scripts/check_private.sh`: set `TWS_ACCOUNT`, `TWS_LOGIN`, and one private value per line in
 `PRIVATE_VALUES`.
 
