@@ -23,7 +23,8 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `market_data_historical_ticks`    | What do historical tick requests return?               | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_one_second_bars`     | Does a long range of one-second bars come back whole?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `farm_hmds_inactive`              | Does an idle HMDS farm report 2107?                    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_api_hold`                 | Does TWS send a held order after `ApiCancelled`?       | Not run     | -          | -           | -           |
+| `orders_api_hold`                 | Does TWS hold the first API order after a restart?     | Not run     | -          | -           | -           |
+| `orders_master_client`            | Which clients receive another client's live execution? | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `link_short_cut`                  | Does a very short cut bring a 1102 with no 1100?       | Not run     | -          | -           | -           |
 | `link_long_outage`                | Does a long outage end in 1102 or 1101?                | Not run     | -          | -           | -           |
 | `link_session_during_outage`      | What does a client that connects in an outage receive? | Not run     | -          | -           | -           |
@@ -42,6 +43,17 @@ The code of a cancel of a finished order:
 - A held order that its cancel discarded drew 10148 on a new connection 19 s later.
 - Not settled: where the limits lie between those times, and whether they depend on the TWS version
   or the order. Server 223 answered 10148 after a reconnect, at a delay that was not recorded.
+
+An order held by a precaution is another case, seen in a run of an earlier form of
+`orders_api_hold` on 2026-12-29. With a stock Size Limit of 1, TWS held an AAPL order (`ApiPending`,
+notice 383). The cancel drew `Cancelled`, 202 "Order was discarded", and 161, with a permanent ID:
+TWS drops such an order for good.
+
+Another client's live execution:
+
+- TWS sends it to the Master API client ID, and to no client that is not the master.
+- rust-ibapi 6.3.0 delivers it to no subscription, the order update stream included. It hands a
+  client another client's execution only in the reply to an executions request.
 
 Limits of a verdict:
 

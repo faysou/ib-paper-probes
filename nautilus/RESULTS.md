@@ -27,8 +27,10 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
   order.
 - **`shared_reference`**: the node reads the open orders of every client
   (`fetch_all_open_orders`). Without that, it shows only the filled order, named by the reference.
-- **`shared_reference_live_fill`**: TWS sent the node no fill of the other client, so the case was
-  not reached. TWS sends those to its Master API client ID, which has to be 949 for this scenario.
+- **`shared_reference_live_fill`**: the node got no live fill of the other client, so the case was
+  not reached. TWS reported 949 as its Master API client ID and sent the fill to that client, and
+  rust-ibapi 6.3.0 passes another client's live execution to no subscription. See
+  `orders_master_client` in the [library results](../ibapi/RESULTS.md).
 
 ## Outage probes
 
@@ -62,11 +64,19 @@ that IB refuses while TWS has lost its link.
 - **Orders across cut**: an order sent 30 seconds after TWS lost its link stayed `ApiPending` in
   TWS. The run ended with an error for that order, after it recorded both phases.
 
-With the latest adapter changes, on 2026-12-29. The rehearsal left Wi-Fi on:
+With the latest adapter changes, on 2026-12-29:
 
-| Run                                  | Verdict      |
-| ------------------------------------ | ------------ |
-| `dry` with `FILL_DURING_CUT=1`       | CONFIRMED    |
-| `short` rehearsal on an earlier one  | NOT OBSERVED |
+| Run                            | Verdict   |
+| ------------------------------ | --------- |
+| `dry` with `FILL_DURING_CUT=1` | CONFIRMED |
+| `short`, with a 2-minute cut   | CONFIRMED |
+
+The `short` run used the build before the latest changes to orders and execution reports; the code
+for bars is the same:
+
+- **Minute bars after outage**: passed. Seven closes equal the download, with one bar corrected
+  after the restore.
+- **Not observed**: keep-up-to-date bars, cancel after 10182, API socket restart, and fill
+  commission sequence.
 
 The `long`, `long20`, and `listings` modes have no result for this adapter version.
