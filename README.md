@@ -63,6 +63,7 @@ The parts have their own guides and results:
 | `orders_combo_fills`             | CME open        | Fills of a futures calendar spread                      |
 | `contracts_price_units`          | LSE open        | Price units of a stock quoted in pence                  |
 | `market_data_historical_ticks`   | TWS             | Historical tick counts, boundaries, and pages           |
+| `positions_during_fill`          | CME open        | Positions compared with executions during fills         |
 | `market_data_one_second_bars`    | TWS             | A long range of one-second bars                         |
 | `farm_hmds_inactive`             | TWS             | When the historical data farm reports inactive          |
 | `link_short_cut`                 | network cut     | A cut shorter than TWS's loss detection                 |

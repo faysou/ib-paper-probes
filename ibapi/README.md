@@ -45,7 +45,7 @@ when a safety check refused it, and 4 when an order stayed open.
 - The port must be 7497 or 4002. The live ports 7496 and 4001, and any other port, are refused.
 - Every connection checks that TWS manages exactly one account, the one in `TWS_ACCOUNT`, and stops
   before any order otherwise.
-- Client ids are in `[900, 929]`.
+- Client ids are in `[899, 929]`.
 - The account code is masked as `DU***` in all output, as are the `submitter` user name and the
   frames that library warnings quote.
 - The program refuses to run when `IBAPI_RECORDING_DIR` or `IBAPI_RAW_CAPTURE_DIR` is set, because
@@ -83,6 +83,7 @@ printed evidence shows what TWS sent.
 | `orders_whatif`                  | TWS         | What does a what-if order return, and is it an order?               |
 | `orders_cancel_fill_race`        | FX open     | What does a cancel that races a fill draw?                          |
 | `orders_combo_fills`             | CME open    | How are the fills of a futures spread reported?                     |
+| `positions_during_fill`          | CME open    | Does a position reply count exactly the listed executions?          |
 | `contracts_price_units`          | LSE open    | Which unit are the price increments of a pence-quoted stock in?     |
 | `market_data_historical_ticks`   | TWS         | What do historical tick requests return?                            |
 | `market_data_one_second_bars`    | TWS         | Does a long range of one-second bars come back whole?               |

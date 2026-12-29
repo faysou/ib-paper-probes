@@ -34,6 +34,7 @@ macro_rules! registry {
 registry!(
     account_updates_second_request,
     positions_cancel_and_outage,
+    positions_during_fill,
     orders_held,
     orders_held_linked,
     orders_cancel_refusals,

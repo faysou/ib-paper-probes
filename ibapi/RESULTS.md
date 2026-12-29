@@ -19,6 +19,7 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `orders_whatif`                   | What does a what-if order return, and is it an order?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_cancel_fill_race`         | What does a cancel that races a fill draw?             | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_combo_fills`              | How are the fills of a futures spread reported?        | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `positions_during_fill`           | Do positions count exactly the listed executions?      | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `contracts_price_units`           | Are the price increments of a pence stock in pounds?   | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_historical_ticks`    | What do historical tick requests return?               | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_one_second_bars`     | Does a long range of one-second bars come back whole?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
@@ -61,6 +62,11 @@ Orders" off:
 An earlier form of `orders_api_hold` saw the size precaution on 2026-12-29. With a stock Size Limit
 of 1, TWS held an AAPL order (`ApiPending`, notice 383). The cancel drew `Cancelled`, 202 "Order was
 discarded", and 161, with a permanent ID: TWS drops such an order for good.
+
+Positions during fills (`positions_during_fill`): two runs of 20 MES market orders, with executions,
+positions, and executions again requested about every 0.1 s. In 1,309 passes the two execution lists were
+equal, and each position counted exactly those executions. In 4 more passes an execution arrived in
+between. A third run stopped early, after 3 fills, with 123 passes that agreed.
 
 Another client's live execution:
 
