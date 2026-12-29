@@ -78,7 +78,8 @@ The parts have their own guides and results:
 `python3 run.py list` in `nautilus/` shows every probe:
 
 - **Scenarios**: `order_life`, `bracket_accepted`, `bracket_refused`, `bracket_entry_filled`,
-  `bracket_strategy_cancel`, `account_equity`, `bars_history`, `restart_recovery`, and `leftovers`.
+  `bracket_strategy_cancel`, `account_equity`, `bars_history`, `restart_recovery`,
+  `finished_while_disconnected`, `shared_reference`, `shared_reference_live_fill`, and `leftovers`.
 - **Outage probes**: `outage-` followed by `dry`, `short`, `long`, `long20`, `cuts-long`,
   `restart`, `restart-short`, `all`, or `listings`.
 
@@ -106,10 +107,10 @@ Use these probes to check an adapter change, a new TWS version, or a new rust-ib
 
 | What changed                       | What to run                                                                                                          |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Adapter: orders or brackets        | `order_life`, the four `bracket_*` scenarios, `restart_recovery`                                                     |
+| Adapter: orders or brackets        | `order_life`, the four `bracket_*` scenarios, `restart_recovery`, the two `shared_reference*` scenarios              |
 | Adapter: account or portfolio      | `account_equity`, then `order_life`                                                                                  |
 | Adapter: market or historical data | `bars_history`, then `outage-dry`                                                                                    |
-| Adapter: connection or recovery    | `outage-dry`, `outage-short`, and `outage-restart-short`                                                             |
+| Adapter: connection or recovery    | `finished_while_disconnected`, `outage-dry`, `outage-short`, and `outage-restart-short`                              |
 | New TWS version                    | Every `ibapi` probe and every scenario, then `outage-restart-short`                                                  |
 | New rust-ibapi version             | Every `ibapi` probe with the new version pinned in `ibapi/Cargo.toml`, then the scenarios if the adapter moves to it |
 

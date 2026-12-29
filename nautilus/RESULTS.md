@@ -5,17 +5,30 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
 
 ## Scenarios
 
-| Scenario                  | Question                                                    | Verdict   | Date       |
-| ------------------------- | ----------------------------------------------------------- | --------- | ---------- |
-| `order_life`              | Accept, modify, cancel, and fill reach node and TWS         | CONFIRMED | 2026-12-29 |
-| `bracket_accepted`        | A good bracket stays linked, with and without an entry fill | CONFIRMED | 2026-12-29 |
-| `bracket_refused`         | A refused stop or take profit ends the whole bracket        | CONFIRMED | 2026-12-29 |
-| `bracket_entry_filled`    | A refused stop when the entry fills before the cancel       | CONFIRMED | 2026-12-29 |
-| `bracket_strategy_cancel` | A strategy cancel that races its own submit                 | CONFIRMED | 2026-12-29 |
-| `account_equity`          | Cash per currency and equity match TWS                      | CONFIRMED | 2026-12-29 |
-| `bars_history`            | Live one-minute bars equal the history download             | CONFIRMED | 2026-12-29 |
-| `restart_recovery`        | A restarted node takes back its working order               | CONFIRMED | 2026-12-29 |
-| `leftovers`               | No order is left open                                       | CONFIRMED | 2026-12-29 |
+| Scenario                      | Question                                                            | Verdict      | Date       |
+| ----------------------------- | ------------------------------------------------------------------- | ------------ | ---------- |
+| `order_life`                  | Accept, modify, cancel, and fill reach node and TWS                 | CONFIRMED    | 2026-12-29 |
+| `bracket_accepted`            | A good bracket stays linked, with and without an entry fill         | CONFIRMED    | 2026-12-29 |
+| `bracket_refused`             | A refused stop or take profit ends the whole bracket                | CONFIRMED    | 2026-12-29 |
+| `bracket_entry_filled`        | A refused stop when the entry fills before the cancel               | CONFIRMED    | 2026-12-29 |
+| `bracket_strategy_cancel`     | A strategy cancel that races its own submit                         | CONFIRMED    | 2026-12-29 |
+| `account_equity`              | Cash per currency and equity match TWS                              | CONFIRMED    | 2026-12-29 |
+| `bars_history`                | Live one-minute bars equal the history download                     | CONFIRMED    | 2026-12-29 |
+| `restart_recovery`            | A restarted node takes back its working order                       | CONFIRMED    | 2026-12-29 |
+| `finished_while_disconnected` | An order that ends while the node is disconnected, then cancelled   | CONFIRMED    | 2026-12-29 |
+| `shared_reference`            | A node start meets two orders of another client with one `orderRef` | CONFIRMED    | 2026-12-29 |
+| `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | NOT OBSERVED | 2026-12-29 |
+| `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-29 |
+
+- **`finished_while_disconnected`**: the node cancels with `cancel_all_orders`, which sends the
+  order ID. `cancel_order` of an order that had finished was denied by the adapter
+  (`Cannot resolve PERM-...`) and did not reach TWS. TWS answered 10147 to the cancel sent 19 s and
+  56 s after the end; 6 s after it, it answered 10148, and the adapter's order recovery ended the
+  order.
+- **`shared_reference`**: the node reads the open orders of every client
+  (`fetch_all_open_orders`). Without that, it shows only the filled order, named by the reference.
+- **`shared_reference_live_fill`**: TWS sent the node no fill of the other client, so the case was
+  not reached. TWS sends those to its Master API client ID, which has to be 949 for this scenario.
 
 ## Outage probes
 

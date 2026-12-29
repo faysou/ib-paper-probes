@@ -119,6 +119,15 @@ class Tws:
         self.send("64", "1")
         return rows
 
+    def net_executed(self, symbol, currency):
+        """Returns the signed quantity that today's executions of all clients add up to."""
+        self.send("7", "3", "1", "0", "", "", "", "", "", "")
+        return sum(
+            float(fields[19]) * (1 if fields[18] == "BOT" else -1)
+            for fields in self.until("55")
+            if fields[0] == "11" and (fields[4], fields[11]) == (symbol, currency)
+        )
+
     def account_values(self):
         """Returns {(key, currency): value} of the account download.
 
@@ -142,3 +151,8 @@ class Tws:
 def open_orders():
     with Tws() as tws:
         return tws.open_orders()
+
+
+def net_executed(symbol, currency):
+    with Tws() as tws:
+        return tws.net_executed(symbol, currency)

@@ -3,14 +3,16 @@
 import time
 import traceback
 from datetime import timedelta
+from pathlib import Path
 
 import orders
 import tws
 from nautilus_trader import model
 from nautilus_trader.adapters import interactive_brokers as ib
-from nautilus_trader.common import Environment, LoggerConfig, LogLevel
+from nautilus_trader.common import Environment, FileWriterConfig, LoggerConfig, LogLevel
 from nautilus_trader.live import LiveNode
 from nautilus_trader.trading import Strategy, StrategyConfig
+from relay import Relay
 from runner import DATA_CLIENT_ID, EXEC_CLIENT_ID, VERDICTS
 
 WARMUP_SECONDS = 8
@@ -34,6 +36,7 @@ class Probe(Strategy):
         self.history = []
         self.memo = {}
         self.alerts = 0
+        self.relay = Relay(tws.HOST, tws.port()) if phase.relay else None
 
     def later(self, seconds, action):
         self.alerts += 1
@@ -91,7 +94,7 @@ class Probe(Strategy):
         self.history.extend(bars)
 
 
-def build(phase):
+def build(phase, port, logs):
     base_currency = None
     if phase.base_currency:
         with tws.Tws() as reader:
@@ -112,17 +115,22 @@ def build(phase):
     )
     execution = ib.InteractiveBrokersExecutionClientConfig(
         host=tws.HOST,
-        port=tws.port(),
+        port=port,
         client_id=EXEC_CLIENT_ID,
         account_id=tws.account(),
         connection_timeout=20,
         request_timeout=30,
+        fetch_all_open_orders=phase.all_orders,
         instrument_provider=provider,
         base_currency=base_currency,
     )
+    logging = {"stdout_level": LogLevel.ERROR, "is_colored": False}
+    if logs:
+        logging["fileout_level"] = LogLevel.ERROR
+        logging["file_config"] = FileWriterConfig(directory=logs, file_name="node")
     return (
         LiveNode.builder("IB-PROBE", model.TraderId.from_str("PROBE-001"), Environment.LIVE)
-        .with_logging(LoggerConfig(stdout_level=LogLevel.ERROR, is_colored=False))
+        .with_logging(LoggerConfig(**logging))
         .with_reconciliation(True)
         .with_timeout_connection_secs(90)
         .with_delay_post_stop_secs(5)
@@ -132,10 +140,10 @@ def build(phase):
     )
 
 
-def run_phase(phase):
+def run_phase(phase, logs):
     """Runs one node to the end and returns a result per step."""
     strategy = Probe(phase)
-    node = build(phase)
+    node = build(phase, strategy.relay.port if strategy.relay else tws.port(), logs)
     node.add_strategy(strategy)
     try:
         node.run()
@@ -143,6 +151,22 @@ def run_phase(phase):
         node.dispose()
     missing = len(phase.steps) - len(strategy.results)
     return strategy.results + [None] * max(missing, 0)
+
+
+def log_check(logs):
+    """Confirms that the node logged no ERROR line."""
+    errors = [
+        line
+        for path in Path(logs).iterdir()
+        for line in path.read_text(errors="replace").splitlines()
+        if "[ERROR]" in line
+    ]
+    print("STEP check of the node log")
+    print("  expected: no ERROR line")
+    print(f"  {VERDICTS[not errors]}: ERROR lines={len(errors)}")
+    for line in errors:
+        print(f"    {line}")
+    return not errors
 
 
 def final_check(client_id):
