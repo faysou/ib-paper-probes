@@ -62,11 +62,11 @@ that IB refuses while TWS has lost its link.
 - **Orders across cut**: an order sent 30 seconds after TWS lost its link stayed `ApiPending` in
   TWS. The run ended with an error for that order, after it recorded both phases.
 
-With the latest adapter changes, on 2026-12-29:
+With the latest adapter changes, on 2026-12-29. The rehearsal left Wi-Fi on:
 
 | Run                                  | Verdict      |
 | ------------------------------------ | ------------ |
 | `dry` with `FILL_DURING_CUT=1`       | CONFIRMED    |
-| `short` rehearsal with Wi-Fi left on | NOT OBSERVED |
+| `short` rehearsal on an earlier one  | NOT OBSERVED |
 
 The `long`, `long20`, and `listings` modes have no result for this adapter version.
