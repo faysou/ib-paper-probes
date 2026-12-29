@@ -37,6 +37,7 @@ registry!(
     orders_held,
     orders_held_linked,
     orders_cancel_refusals,
+    orders_master_client,
     orders_listings,
     orders_modify_refused,
     orders_executions_time_filter,

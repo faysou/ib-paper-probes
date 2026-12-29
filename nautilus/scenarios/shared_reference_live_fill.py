@@ -56,7 +56,7 @@ SCENARIO = Scenario(
     expected="the node's order stays working and unfilled",
     places="a resting EUR/USD buy of 20,000 of the node and a market buy of 20,000 from client 926, sold back",
     duration="about 1 minute",
-    needs="FX market open, and TWS's Master API client ID set to 949, which sends the node the fill",
+    needs="FX market open; rust-ibapi 6.3.0 gives the node no live fill of another client, so step 2 reads NOT OBSERVED",
     before=lambda: PLACED.update(net=tws.net_executed("EUR", "USD")),
     after=clean_up,
     phases=(

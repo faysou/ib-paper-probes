@@ -86,6 +86,22 @@ pub async fn connect_built(run: &Run, builder: ClientBuilder) -> Result<Client, 
     Ok(client)
 }
 
+/// Connects a client that only listens, so it can hold an id outside the probe range.
+pub async fn connect_listener(run: &Run, client_id: i32) -> Result<Client, Error> {
+    let builder = Client::builder().address(address()).client_id(client_id);
+    connect_built(run, builder).await
+}
+
+/// The API settings that change what a client sees: the Master API client ID, and whether API
+/// orders bypass the order precautions. `None` where TWS reports none.
+pub async fn api_settings(client: &Client) -> Result<(Option<i32>, Option<bool>), Error> {
+    let api = client.config().await?.api.unwrap_or_default();
+    Ok((
+        api.settings.and_then(|s| s.master_client_id),
+        api.precautions.and_then(|p| p.bypass_order_precautions),
+    ))
+}
+
 /// Connects once a second until it works or `limit` passes; for after a TWS restart.
 pub async fn connect_retrying(run: &Run, client_id: i32, limit: Duration) -> Result<Client, Error> {
     let deadline = Instant::now() + limit;

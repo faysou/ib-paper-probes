@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ibapi::notices::{ConnectivityStatus, LinkState, TwsLink};
+use ibapi::Client;
 
 use crate::link;
 use crate::notices::Notices;
@@ -51,12 +52,24 @@ pub async fn tws(run: &Run, wait_seconds: u64) -> u8 {
             link::describe(&state)
         ),
     );
+    settings(run, &client).await;
     client.disconnect().await;
     if ok {
         0
     } else {
         3
     }
+}
+
+/// Logs the API settings that change what a probe or a scenario sees.
+async fn settings(run: &Run, client: &Client) {
+    let text = match tws::api_settings(client).await {
+        Ok((master, bypass)) => format!(
+            "SETTINGS: Master API client ID {master:?}, Bypass Order Precautions for API Orders {bypass:?}"
+        ),
+        Err(e) => format!("SETTINGS UNKNOWN: {e}"),
+    };
+    run.line("check", text);
 }
 
 /// Every open order of the client ids in `clients`, or `Err` when TWS did not answer.
