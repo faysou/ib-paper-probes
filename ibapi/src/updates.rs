@@ -134,6 +134,18 @@ impl Updates {
             .collect()
     }
 
+    /// The status and permanent id of each status and open order frame of `order_id` since `from`.
+    pub fn states(&self, order_id: i32, from: Instant) -> Vec<(String, i64)> {
+        self.since(from)
+            .into_iter()
+            .filter(|e| e.order_id == order_id)
+            .filter_map(|e| match e.kind {
+                Kind::Status(status) | Kind::Open { status } => Some((status, e.perm_id)),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Status names and notice codes of `order_id` since `from`, in arrival order.
     pub fn sequence(&self, order_id: i32, from: Instant) -> Vec<String> {
         self.since(from)

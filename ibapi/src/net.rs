@@ -10,7 +10,7 @@
 //! restore prompts with waits on the check, so a session script can cut the network at times
 //! the probe does not control.
 
-use std::io::{BufRead, ErrorKind};
+use std::io::{BufRead, ErrorKind, IsTerminal};
 use std::net::{SocketAddr, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -322,6 +322,27 @@ impl Operator {
         match self.lines.recv().await {
             Some((at, _)) => at,
             None => Instant::now(),
+        }
+    }
+
+    /// Prints `>>> <action>` and reads until the line typed is one of `answers`, or any line when
+    /// `answers` is empty. Lines typed before the question are dropped at a terminal, so that an
+    /// extra Enter answers nothing. `None` when the input ends.
+    pub async fn ask(&mut self, action: &str, answers: &[&str]) -> Option<String> {
+        if std::io::stdin().is_terminal() {
+            while self.lines.try_recv().is_ok() {}
+        }
+        self.run.line("operator", format!(">>> {action}"));
+        print!("\x07");
+        loop {
+            let (_, line) = self.lines.recv().await?;
+            if answers.is_empty() || answers.contains(&line.as_str()) {
+                return Some(line);
+            }
+            self.run.line(
+                "operator",
+                format!("Type one of {} and press Enter.", answers.join(", ")),
+            );
         }
     }
 

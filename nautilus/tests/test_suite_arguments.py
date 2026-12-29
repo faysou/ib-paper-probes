@@ -169,3 +169,16 @@ class SuiteArguments(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, status, result.stdout + result.stderr)
                 self.assertIn(message, result.stdout + result.stderr)
+
+    def test_preflight_checks_the_account_before_it_connects(self):
+        result = subprocess.run(
+            [OUTAGE / "suite.sh", "--preflight", "dry"],
+            env={"PATH": "/usr/bin:/bin"},
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("Set TWS_ACCOUNT", result.stderr)

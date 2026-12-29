@@ -7,15 +7,17 @@ here=$(cd "$(dirname "$0")" && pwd)
 observer="$here/../.build/bin/nt_outage_observer"
 mode=${1:-all}
 if [[ $mode == --help ]]; then
-    echo "Usage: $0 [--validate] [MODE] [--confirm CUT,RESTART]"
+    echo "Usage: $0 [--validate | --preflight] [MODE] [--confirm CUT,RESTART]"
     echo "MODE: all, dry, short, long, long20, cuts-long, restart, restart-short, listings"
+    echo "--preflight also checks the account, TWS, the observer, and Wi-Fi, then stops."
     echo "--confirm names the confirmations the mode needs, so the suite does not prompt for them."
     echo "FILL_RACE=1 enables three fill probes and a separate sampler for one real TWS cut."
     exit 0
 fi
 validate=0
-if [[ $mode == --validate ]]; then
-    validate=1
+preflight=0
+if [[ $mode == --validate || $mode == --preflight ]]; then
+    if [[ $mode == --validate ]]; then validate=1; else preflight=1; fi
     shift
     mode=${1:-all}
 fi
@@ -175,6 +177,11 @@ if [[ $wifi == auto ]]; then
         echo "Turn Wi-Fi on before running a cut." >&2
         exit 2
     fi
+fi
+
+if (( preflight )); then
+    echo "Preflight passed. mode=$mode"
+    exit 0
 fi
 
 runs_dir=${NT_OUTAGE_RUNS_DIR:-"$here/../runs"}

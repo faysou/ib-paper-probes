@@ -28,13 +28,13 @@ ends with a `VERDICT:` line. The same text goes to `runs/<UTC time>-<probe>.log`
 
 ## Commands
 
-| Command                              | Does                                                                     |
-| ------------------------------------ | ------------------------------------------------------------------------ |
-| `cargo run -- list`                  | Lists the probes with their needs, duration, orders, and question        |
-| `cargo run -- run <name> [options]`  | Runs one probe                                                           |
-| `cargo run -- orders`                | Lists the open orders of the probe client ids; exit 4 when there is one  |
-| `cargo run -- cancel`                | Cancels them; `--ids <client>:<order>,...` adds held orders              |
-| `cargo run -- tws [--wait-ok <s>]`   | Checks that TWS answers and its data farms are OK; exit 3 when not       |
+| Command                             | Does                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| `cargo run -- list`                 | Lists the probes with their needs, duration, orders, and question       |
+| `cargo run -- run <name> [options]` | Runs one probe                                                          |
+| `cargo run -- orders`               | Lists the open orders of the probe client ids; exit 4 when there is one |
+| `cargo run -- cancel`               | Cancels them; `--ids <client>:<order>,...` adds held orders             |
+| `cargo run -- tws [--wait-ok <s>]`  | Checks that TWS answers and its data farms are OK; exit 3 when not      |
 
 A run exits 0 when the probe ran to its end, whatever the verdict, 1 when it stopped on an error, 2
 when a safety check refused it, and 4 when an order stayed open.
@@ -106,17 +106,41 @@ Notes:
 
 ## Held API orders
 
-`orders_api_hold` needs TWS to hold an API order until a person confirms it. Set this in paper TWS
-before the run, and set it back afterwards:
+`orders_api_hold` needs a person at TWS. TWS holds an order until someone transmits it, and the
+probe asks you to act on three held orders, one at a time, in about 10 minutes.
+
+Rehearse first. This goes through every prompt, connects to nothing, and places no order:
+
+```bash
+cargo run -- run orders_api_hold --rehearse
+```
+
+Set these in paper TWS before the run, and put them back after it:
 
 1. Under Global Configuration > API > Precautions, clear "Bypass Order Precautions for API Orders".
-1. Under Global Configuration > Presets > Stocks > Precautionary Settings, set a limit that the
-   probe's order (BUY 1 AAPL at 1.00) breaks.
+1. Under Global Configuration > Presets > Stocks > Precautionary Settings, set Size Limit to 1.
 
-These settings are not verified. The other probes' orders at 1.00 were not held, and TWS may refuse an
-order with an error instead of holding it. If TWS does not hold the order, the probe reads
-`NOT OBSERVED`, cancels the order, and stops. It prompts three times for an action on the held order,
-so run it at a terminal. If a run stops early, check TWS for an order it still holds.
+The probe places BUY 2 AAPL at 1.00, which breaks that limit and cannot fill. The settings follow
+IBKR's description of the precautions and have not been tried on a TWS, so the first order checks
+them. If TWS does not hold it, the probe cancels it, says what to change, and stops before you act.
+
+Each prompt says what to click and what should happen. Answer with what you did:
+
+| Answer | You                    |
+| ------ | ---------------------- |
+| `t`    | transmitted the order  |
+| `c`    | cancelled it           |
+| `n`    | clicked nothing        |
+| `g`    | found nothing to click |
+
+- No prompt times out, and the 2-minute watch starts at your answer.
+- An answer that differs from what the round asks reads `NOT OBSERVED` for that round. In the
+  round that leaves the order alone, `g` counts as `n`.
+- If you stop the probe early, cancel any AAPL row at 1.00 in TWS, run `cargo run -- cancel`, and
+  put the settings back.
+
+On a Mac, [one command](../README.md#runs-that-need-a-person) runs this probe and then a network
+cut.
 
 ## Network cuts and TWS restarts
 

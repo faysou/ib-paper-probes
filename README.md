@@ -82,6 +82,24 @@ The parts have their own guides and results:
 - **Outage probes**: `outage-` followed by `dry`, `short`, `long`, `long20`, `cuts-long`,
   `restart`, `restart-short`, `all`, or `listings`.
 
+## Runs that need a person
+
+On a Mac, one command runs [`orders_api_hold`](ibapi/README.md#held-api-orders) and then the
+`outage-short` probe of the NautilusTrader adapter, which turns Wi-Fi off for 2 minutes:
+
+```bash
+scripts/run_api_hold_then_short_cut.sh --rehearse
+scripts/run_api_hold_then_short_cut.sh
+```
+
+The first line goes through the prompts with no order and no Wi-Fi change, and needs only
+`TWS_ACCOUNT`. The second needs what [outage probes](nautilus/outage/README.md#before-you-start)
+need. It takes about 20 minutes:
+
+1. You type `CUT` to allow the Wi-Fi cut. The command then checks TWS, the observer, and Wi-Fi.
+1. You act on three held orders in TWS, as each prompt says.
+1. You put the TWS settings back and type `DONE`. The cut then runs without you.
+
 ## Test a change
 
 Use these probes to check an adapter change, a new TWS version, or a new rust-ibapi version.

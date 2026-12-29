@@ -78,6 +78,9 @@ To check the arguments and confirmations without a connection or a Wi-Fi change,
 outage/suite.sh --validate short
 ```
 
+To also check the account, TWS, the observer, and Wi-Fi, and then stop, use `--preflight` in place
+of `--validate`.
+
 To rehearse the countdown of a cut with Wi-Fi on, run:
 
 ```bash

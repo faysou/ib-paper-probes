@@ -99,6 +99,8 @@ async fn run_probe(name: &str, args: Vec<String>) -> u8 {
     };
     let run = Run::start(&args.log_name(head));
     run.raw(&head.header());
+    // A rehearsal connects nowhere, so it has no orders to sweep
+    let rehearsal = args.has("--rehearse");
     let (mut findings, mut code) = match AssertUnwindSafe((entry.run)(run.clone(), args))
         .catch_unwind()
         .await
@@ -115,7 +117,7 @@ async fn run_probe(name: &str, args: Vec<String>) -> u8 {
         ));
     }
     run.finish(head.name, &findings);
-    if head.places != NOTHING && checks::sweep(&run, head.clients).await != 0 {
+    if head.places != NOTHING && !rehearsal && checks::sweep(&run, head.clients).await != 0 {
         code = 4;
     }
     run.verdict(&findings);
