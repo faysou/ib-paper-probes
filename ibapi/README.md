@@ -34,6 +34,7 @@ ends with a `VERDICT:` line. The same text goes to `runs/<UTC time>-<probe>.log`
 | `cargo run -- run <name> [options]` | Runs one probe                                                          |
 | `cargo run -- orders`               | Lists the open orders of the probe client ids; exit 4 when there is one |
 | `cargo run -- cancel`               | Cancels them; `--ids <client>:<order>,...` adds held orders             |
+| `cargo run -- place --client <id>`  | Places one EUR.USD order and leaves it at TWS; see `place --help`       |
 | `cargo run -- tws [--wait-ok <s>]`  | Checks that TWS answers and its data farms are OK; exit 3 when not      |
 
 A run exits 0 when the probe ran to its end, whatever the verdict, 1 when it stopped on an error, 2

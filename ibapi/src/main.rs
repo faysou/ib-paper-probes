@@ -7,6 +7,7 @@ mod mask;
 mod net;
 mod notices;
 mod orders;
+mod place;
 mod probe;
 mod probes;
 mod run;
@@ -53,6 +54,22 @@ enum Command {
         #[arg(long, value_delimiter = ',')]
         ids: Vec<String>,
     },
+    /// Places one EUR.USD order as a probe client ID and leaves it at TWS.
+    Place {
+        #[arg(long)]
+        client: i32,
+        /// Sell instead of buy.
+        #[arg(long)]
+        sell: bool,
+        #[arg(long, default_value_t = 20_000.0)]
+        quantity: f64,
+        /// Rest at this price instead of trading at the market.
+        #[arg(long)]
+        limit: Option<f64>,
+        /// The order reference; each order gets its own without it.
+        #[arg(long)]
+        order_ref: Option<String>,
+    },
     /// Checks that TWS answers and reports its link and farms usable; exit 3 when not.
     Tws {
         /// Seconds to wait for a usable link; 0 checks once after 4 s.
@@ -76,6 +93,23 @@ async fn main() -> ExitCode {
         Command::Run { name, args } => run_probe(&name, args).await,
         Command::Orders => checks::orders(&Run::start("orders")).await,
         Command::Cancel { ids } => checks::cancel(&Run::start("cancel"), &ids).await,
+        Command::Place {
+            client,
+            sell,
+            quantity,
+            limit,
+            order_ref,
+        } => {
+            place::place(
+                &Run::start("place"),
+                client,
+                sell,
+                quantity,
+                limit,
+                order_ref,
+            )
+            .await
+        }
         Command::Tws { wait_ok } => checks::tws(&Run::start("tws"), wait_ok).await,
     };
     ExitCode::from(code)

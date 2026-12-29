@@ -47,6 +47,8 @@ pub struct Reply {
     pub code: Option<i32>,
     /// The status when the reply is an order status or an open order.
     pub status: Option<String>,
+    /// The permanent order ID, where the reply carries one.
+    pub perm_id: Option<i64>,
 }
 
 impl Reply {
@@ -56,6 +58,14 @@ impl Reply {
             text,
             code,
             status,
+            perm_id: None,
+        }
+    }
+
+    fn with_perm_id(self, perm_id: i64) -> Reply {
+        Reply {
+            perm_id: (perm_id != 0).then_some(perm_id),
+            ..self
         }
     }
 }
@@ -123,7 +133,8 @@ pub async fn place(
                 ),
                 None,
                 Some(s.status.to_string()),
-            ),
+            )
+            .with_perm_id(s.perm_id),
             Ok(SubscriptionItem::Data(PlaceOrder::OpenOrder(d))) => Reply::new(
                 format!(
                     "openOrder status {} transmit={}",
@@ -131,7 +142,8 @@ pub async fn place(
                 ),
                 None,
                 Some(d.order_state.status.to_string()),
-            ),
+            )
+            .with_perm_id(d.order.perm_id),
             Ok(SubscriptionItem::Data(PlaceOrder::ExecutionData(d))) => Reply::new(
                 format!(
                     "execution {:?} {} @ {}",
