@@ -111,9 +111,6 @@ case "$fill_race" in
     *) echo "FILL_RACE must be 0 or 1." >&2; exit 2 ;;
 esac
 if (( validate )); then
-    if [[ $mode != listings ]]; then
-        test -x "$observer" || { echo "Build the observer with $here/../build.sh." >&2; exit 2; }
-    fi
     if (( need_cut )); then
         command -v python3 >/dev/null || {
             echo "TWS cut tracing requires python3." >&2
