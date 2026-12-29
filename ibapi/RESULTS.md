@@ -1,0 +1,48 @@
+# Results
+
+Verdicts of runs against paper TWS. The TWS column gives the build and, in brackets, the server
+version from the handshake. A verdict describes one run; see [how to read one](README.md#read-a-verdict).
+
+| Probe                             | Question                                               | Verdict     | Date       | TWS         | Library     |
+| --------------------------------- | ------------------------------------------------------ | ----------- | ---------- | ----------- | ----------- |
+| `account_updates_second_request`  | What does a second account-updates subscription get?   | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `positions_cancel_and_outage`     | Does cancelPositions stop the reply it cancels?        | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_held`                     | What does TWS do with a held order?                    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_held_linked`              | How do held parents and a refused bracket stop act?    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_refusals`          | Which code answers a cancel of a finished order?       | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_refusals --filled` | The same for a filled order                            | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_listings`                 | What do the order lists show after a cancel?           | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_modify_refused --lse`     | Is an order still working after a refused modify?      | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_executions_time_filter`   | What does the executions time filter cut off?          | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_whatif`                   | What does a what-if order return, and is it an order?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_fill_race`         | What does a cancel that races a fill draw?             | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_combo_fills`              | How are the fills of a futures spread reported?        | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `contracts_price_units`           | Are the price increments of a pence stock in pounds?   | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `market_data_historical_ticks`    | What do historical tick requests return?               | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `market_data_one_second_bars`     | Does a long range of one-second bars come back whole?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `farm_hmds_inactive`              | Does an idle HMDS farm report 2107?                    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_api_hold`                 | Does TWS send a held order after `ApiCancelled`?       | Not run     | -          | -           | -           |
+| `link_short_cut`                  | Does a very short cut bring a 1102 with no 1100?       | Not run     | -          | -           | -           |
+| `link_long_outage`                | Does a long outage end in 1102 or 1101?                | Not run     | -          | -           | -           |
+| `link_session_during_outage`      | What does a client that connects in an outage receive? | Not run     | -          | -           | -           |
+| `orders_pending_1104`             | What becomes of orders sent while the link is lost?    | Not run     | -          | -           | -           |
+| `orders_listing_held_reply`       | When are lists requested in an outage answered?        | Not run     | -          | -           | -           |
+| `connect_restart_refusal`         | How does TWS refuse connections across a restart?      | Not run     | -          | -           | -           |
+
+What the refuted claims saw:
+
+- `orders_cancel_refusals`: a new connection's cancel of an order finished on an earlier connection
+  answered 10147 (not found), for a cancelled order and for a filled one. Server 223 answered 10148
+  with the state.
+
+Limits of a verdict:
+
+- `farm_hmds_inactive`: other programs used the same TWS during the run, so the farms may not have
+  been idle for the whole 40 minutes.
+
+Not run:
+
+- The probes that need a network cut or a TWS restart, including `orders_held --restart`,
+  `orders_held --outage`, `positions_cancel_and_outage --outage`, and `farm_hmds_inactive --cut`.
+  Their session scripts were only rehearsed with `--dry-run`.
+- `orders_api_hold`, which needs a person at TWS.
