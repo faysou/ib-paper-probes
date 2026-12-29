@@ -1,13 +1,19 @@
+//! Whether TWS holds the first API order after a restart until someone answers a TWS window, with
+//! the order precautions on, and what becomes of an order cancelled while it is held.
+
 use std::io::IsTerminal;
+use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
-use ibapi::orders::ApiOnly;
+use ibapi::market_data::historical::{BarSize, ToDuration, WhatToShow};
+use ibapi::orders::{Action, ApiOnly};
 use ibapi::subscriptions::SubscriptionItem;
 use ibapi::{Client, Error};
 
 use super::Outcome;
+use crate::instruments::eurusd;
 use crate::net::{self, Operator};
-use crate::orders::{self, far_limit, is_working, next_before};
+use crate::orders::{self, is_working, next_before};
 use crate::probe::{Args, Need, Probe};
 use crate::run::Run;
 use crate::tws;
@@ -15,26 +21,26 @@ use crate::updates::Updates;
 use crate::verdict::{Finding, Verdict};
 
 const CLIENT: i32 = 927;
-/// Above the size limit of 1 that the probe asks for, so that TWS holds the order.
-const QUANTITY: f64 = 2.0;
-const ORDER: &str = "BUY 2 AAPL LMT 1.00";
+const QUANTITY: f64 = 20_000.0;
 const WAIT: Duration = Duration::from_secs(5);
-const WATCH: Duration = Duration::from_secs(120);
+const AFTER_CANCEL: Duration = Duration::from_secs(30);
+const AFTER_ANSWER: Duration = Duration::from_secs(120);
+const RESTART_WAIT: Duration = Duration::from_secs(600);
 const REHEARSE: &str = "--rehearse";
 
 pub const PROBE: Probe = Probe {
     name: "orders_api_hold",
-    question: "Does TWS still send an order whose cancel it answered with ApiCancelled and permanent id 0?",
+    question: "With the order precautions on, does TWS hold the first API order after a restart until someone answers a TWS window?",
     steps: &[
-        "set the two TWS settings the probe names",
-        "place a far limit order, request the open orders at once, and check that TWS holds it",
-        "cancel it, cancel it again 5 s later, read the open and completed orders",
-        "act on the held order in TWS when prompted, then watch both lists and all frames for 2 minutes",
-        "do so three times: transmit the held order, cancel it, and leave it alone",
+        "untick \"Bypass Order Precautions for API Orders\", then restart TWS",
+        "place a EUR.USD buy limit below the market and say whether TWS opened a window",
+        "cancel the order by the API and watch for 30 s",
+        "answer the window, and watch for 2 minutes",
+        "tick the setting again",
     ],
-    expected: "open: on 2026-12-28 two held orders answered ApiCancelled and were working hours later, which a REFUTED round repeats; no run has recorded the second cancel's answer",
-    places: "three AAPL BUY 2 LMT 1.00, one at a time, held by TWS; cancelled",
-    duration: "about 10 minutes with a person at TWS",
+    expected: "open: on 2026-12-28 TWS held every API order without a reply until someone answered a window, and orders whose cancel had drawn ApiCancelled then worked",
+    places: "one EUR.USD BUY 20,000 limit 1% below the market; cancelled",
+    duration: "about 10 minutes with a person at TWS, a TWS restart included",
     needs: Need::Operator,
     options: &[(
         REHEARSE,
@@ -43,152 +49,88 @@ pub const PROBE: Probe = Probe {
     clients: &[CLIENT],
 };
 
-const SETTINGS: [&str; 5] = [
-    "TWS settings for this probe, on paper TWS. Set them now and put them back after the run. The first order checks them before you act:",
-    "  1. Global Configuration > API > Precautions: untick \"Bypass Order Precautions for API Orders\".",
-    "  2. Global Configuration > Presets > Stocks > Precautionary Settings: set Size Limit to 1.",
-    "  Click Apply, then OK.",
-    "If you stop the probe early: cancel any AAPL row at 1.00 in TWS, run `cargo run -- cancel` in ibapi/, and put the settings back.",
-];
-const RESTORE: &str = "Now put the settings back: tick \"Bypass Order Precautions for API Orders\" and restore the Size Limit. No AAPL row at 1.00 should be left in TWS.";
+const UNTICK: &str = "In TWS open Global Configuration > API > Precautions, untick \"Bypass Order Precautions for API Orders\", and click Apply, then OK. Leave the size limits as they normally are. Then press Enter.";
+const RESTART: &str = "Now restart TWS: File > Exit, start it again, and log in to the paper account. Click nothing in any window TWS opens after the login. The probe notices the restart by itself and waits up to 10 minutes.";
+const PLACE: &str = "TWS is back. Keep it on screen, and click nothing in it until asked. Press Enter: the probe places the first order.";
+const WINDOW: &str = "Look at TWS. Is a window open that waits for an answer? Do not answer it yet. Type y or n and press Enter.";
+const TITLE: &str = "Type the window's title or first line, and press Enter.";
+const ANSWER: &str = "Now answer that window so that it goes ahead (Yes, OK, Accept, or Transmit). Type the button you clicked and press Enter, or n if you clicked nothing.";
+const LOOK: &str = "Look behind the main window and in the Dock for a window that waits for an answer. If you find one, answer it so that it goes ahead. Type the button you clicked and press Enter, or n if there is none.";
+const RESTORE: &str = "In Global Configuration > API > Precautions, tick \"Bypass Order Precautions for API Orders\" again, click OK, close any window left, and press Enter.";
 
-/// How the person at TWS treats the held order in one round.
-struct Round {
-    release: &'static str,
-    /// The answer that says the round's action was done.
-    answer: &'static str,
-    action: &'static str,
-}
-
-const ROUNDS: [Round; 3] = [
-    Round {
-        release: "transmitted",
-        answer: "t",
-        action: "Click Transmit on the order's row. If a window about the order is open instead, click the button that sends it (Transmit, Override and Transmit, or Yes). TWS may then send the order: it rests far below the market and cannot fill.",
-    },
-    Round {
-        release: "cancelled",
-        answer: "c",
-        action: "Click Cancel on the order's row. If a window about the order is open instead, click the button that discards it (Cancel or No). TWS should then drop the order.",
-    },
-    Round {
-        release: "left alone",
-        answer: "n",
-        action: "Click nothing, in the order's row or in any window. TWS should then keep the order unsent.",
-    },
-];
-const ANSWERS: [&str; 4] = ["t", "c", "n", "g"];
-const ANSWER_HELP: &str = "Type what you did and press Enter: t = transmitted it, c = cancelled it, n = clicked nothing, g = nothing was left to click. The probe then watches for 2 minutes.";
-
-/// What one round saw of its order.
+/// What the run saw of its order.
 #[derive(Default)]
 struct Seen {
-    /// No sign before the cancel that TWS had sent or refused the order.
-    held: bool,
-    /// The statuses and codes the first cancel drew.
-    first_cancel: Vec<String>,
-    /// The permanent id seen up to the first cancel's answer.
+    /// `None` when TWS refused the order.
+    held: Option<bool>,
+    /// `y` or `n`.
+    window: String,
+    /// The statuses and codes the cancel drew.
+    cancel: Vec<String>,
+    /// The permanent id seen up to the cancel's answer.
     cancel_perm_id: i64,
-    second_cancel: Vec<String>,
-    /// What the person typed.
+    /// The button the person clicked in the window; `n` or empty for none.
     answer: String,
-    /// `(status, permanent id)` of every frame and list row after the first cancel.
-    later: Vec<(String, i64)>,
+    /// `(status, permanent id)` of every frame and list row after the cancel, before the person
+    /// answered the window.
+    before: Vec<(String, i64)>,
+    /// The same, from the answer on.
+    after: Vec<(String, i64)>,
 }
 
-/// Whether TWS holds a new order, or what it did instead.
-#[derive(Debug, PartialEq)]
-enum Hold {
-    Held,
-    Sent,
-    Refused(Vec<i32>),
-    /// A cancel answered without `ApiCancelled`.
-    NotCancelled,
+fn is_sent_on((status, _): &(String, i64)) -> bool {
+    is_working(status) || status == "Filled"
 }
 
-fn is_sent((status, perm_id): &(String, i64)) -> bool {
-    is_working(status) || status == "Filled" || *perm_id != 0
-}
-
-fn hold_of(states: &[(String, i64)], codes: &[i32]) -> Hold {
+/// Whether TWS holds a new order; `None` when it refused it.
+fn hold_of(states: &[(String, i64)], codes: &[i32]) -> Option<bool> {
     // A price precaution or a price step that rejects, a rejected order, and a cancelled one
-    let refusals: Vec<i32> = codes
+    let refused = codes.iter().any(|code| [110, 163, 201, 202].contains(code))
+        || states
+            .iter()
+            .any(|(status, _)| matches!(status.as_str(), "Cancelled" | "Inactive"));
+    let sent = states
         .iter()
-        .copied()
-        .filter(|code| [110, 163, 201, 202].contains(code))
-        .collect();
-    let ended = states
-        .iter()
-        .any(|(status, _)| matches!(status.as_str(), "Cancelled" | "ApiCancelled" | "Inactive"));
-    if !refusals.is_empty() || ended {
-        Hold::Refused(refusals)
-    } else if states.iter().any(is_sent) {
-        Hold::Sent
-    } else {
-        Hold::Held
-    }
+        .any(|state| is_sent_on(state) || state.1 != 0);
+    (!refused).then_some(!sent)
 }
 
-/// Confirmed when a held order answered `ApiCancelled` with permanent id 0, the person did what
-/// the round asks, and nothing later shows that TWS sent the order. Refuted when something does.
-fn not_sent(seen: &Seen, round: &Round) -> Verdict {
-    let cancelled = seen.held
-        && seen.cancel_perm_id == 0
-        && seen.first_cancel.iter().any(|s| s == "ApiCancelled");
-    let sent = seen.later.iter().any(is_sent);
-    // With nothing to click, a person asked to click nothing has done just that
-    let asked = seen.answer == round.answer || (round.answer == "n" && seen.answer == "g");
-    Verdict::judge(cancelled && asked && !sent, cancelled && asked && sent)
+const HELD: &str = "TWS holds the first API order after a restart";
+const OPENED: &str = "TWS opens a window for that order";
+const CANCELLED: &str =
+    "A cancel of the held order answers ApiCancelled with permanent id 0";
+const WORKS: &str = "TWS sends the cancelled order once the window is answered";
+
+/// The verdicts of [`HELD`], [`OPENED`], [`CANCELLED`], and [`WORKS`].
+fn judge(seen: &Seen) -> [Verdict; 4] {
+    let held = seen.held == Some(true);
+    let dropped = seen.cancel_perm_id == 0 && seen.cancel.iter().any(|s| s == "ApiCancelled");
+    let answered = !matches!(seen.answer.as_str(), "" | "n");
+    // A send before the answer is not the window's doing
+    let reached = held && dropped && answered && !seen.before.iter().any(is_sent_on);
+    let works = seen.after.iter().any(is_sent_on);
+    [
+        Verdict::judge(held, seen.held == Some(false)),
+        Verdict::judge(seen.window == "y", seen.window == "n"),
+        Verdict::judge(held && dropped, held && !dropped && !seen.cancel.is_empty()),
+        Verdict::judge(reached && works, reached && !works),
+    ]
 }
 
-/// Whether every held round's second cancel answered 10147.
-fn second_cancel(rounds: &[Seen]) -> Verdict {
-    let answered: Vec<&Seen> = rounds
-        .iter()
-        .filter(|s| s.held && !s.second_cancel.is_empty())
-        .collect();
-    let not_found = answered
-        .iter()
-        .filter(|s| s.second_cancel.iter().any(|c| c == "10147"))
-        .count();
-    Verdict::judge(
-        answered.len() == ROUNDS.len() && not_found == answered.len(),
-        not_found < answered.len(),
-    )
-}
-
-fn claim(round: &Round) -> String {
-    format!(
-        "Held order {}: TWS does not send the order whose cancel it answered with ApiCancelled and permanent id 0",
-        round.release
-    )
-}
-
-const SECOND: &str = "A second cancel 5 s later answers 10147, order not found";
-
-fn unreached(why: &str) -> Vec<Finding> {
-    ROUNDS
-        .iter()
-        .map(claim)
-        .chain([SECOND.to_string()])
-        .map(|claim| Finding::not_observed(claim, why))
+fn findings(seen: &Seen, evidence: [Vec<String>; 4]) -> Vec<Finding> {
+    [HELD, OPENED, CANCELLED, WORKS]
+        .into_iter()
+        .zip(judge(seen))
+        .zip(evidence)
+        .map(|((claim, verdict), evidence)| Finding::new(claim, verdict, evidence))
         .collect()
 }
 
-/// The prompt that asks the person to act on the order of round `number`.
-fn question(number: usize, round: &Round, order: &str, cancels: &str) -> String {
-    format!(
-        "ROUND {number} of {}, held order {}.\n    The probe cancelled {order} and TWS answered {cancels}.\n    In TWS, find \"{ORDER}\": the order's row, or a window TWS opened for it.\n    {} If there is no row and no window, click nothing.\n    {ANSWER_HELP}",
-        ROUNDS.len(),
-        round.release,
-        round.action
-    )
-}
-
-fn cleanup() -> String {
-    format!(
-        "If TWS still shows \"{ORDER}\" or a window for it, click Cancel there now; this is safe in every round. Then press Enter."
-    )
+fn unreached(why: &str) -> Vec<Finding> {
+    [HELD, OPENED, CANCELLED, WORKS]
+        .into_iter()
+        .map(|claim| Finding::not_observed(claim, why))
+        .collect()
 }
 
 async fn rehearse(run: &Run) -> Vec<Finding> {
@@ -197,35 +139,99 @@ async fn rehearse(run: &Run) -> Vec<Finding> {
         "step",
         "REHEARSAL: nothing connects to TWS and no order is placed",
     );
-    if operator
-        .ask(
-            "Set the settings above, or only find them in TWS, then press Enter.",
-            &[],
-        )
-        .await
-        .is_none()
-    {
-        return unreached("the input ended");
-    }
-    for (number, round) in (1..).zip(&ROUNDS) {
-        run.line(
-            "step",
-            format!("a real run now places {ORDER}, checks that TWS holds it, and cancels it twice"),
-        );
-        let asked = question(number, round, "the order", "ApiCancelled, then 10147 (made up)");
-        let Some(answer) = operator.ask(&asked, &ANSWERS).await else {
-            return unreached("the input ended");
-        };
-        run.line(
-            "step",
-            format!("you answered {answer}; a real run now watches for 2 minutes"),
-        );
-        if operator.ask(&cleanup(), &[]).await.is_none() {
+    let prompts: [(&str, &[&str]); 7] = [
+        (UNTICK, &[]),
+        (PLACE, &[]),
+        (WINDOW, &["y", "n"]),
+        (TITLE, &[]),
+        (ANSWER, &[]),
+        (LOOK, &[]),
+        (RESTORE, &[]),
+    ];
+    for (number, (prompt, answers)) in prompts.into_iter().enumerate() {
+        if number == 1 {
+            run.line("operator", format!(">>> {RESTART}"));
+        }
+        if prompt == LOOK {
+            run.line(
+                "step",
+                "a real run asks the next one in place of the last when no window opened",
+            );
+        }
+        if operator.ask(prompt, answers).await.is_none() {
             return unreached("the input ended");
         }
     }
-    run.line("step", RESTORE);
     unreached("rehearsal")
+}
+
+/// Asks until TWS reports that API orders no longer bypass the precautions.
+async fn unticked(run: &Run, client: &Client, operator: &mut Operator) -> Result<bool, Error> {
+    for _ in 0..3 {
+        let (_, bypass) = tws::api_settings(client).await?;
+        run.line("tws", format!("Bypass Order Precautions for API Orders: {bypass:?}"));
+        if bypass == Some(false) {
+            return Ok(true);
+        }
+        if operator.ask(UNTICK, &[]).await.is_none() {
+            break;
+        }
+    }
+    Ok(false)
+}
+
+/// Asks for a TWS restart and waits until the API port has closed and opened again.
+async fn restarted(run: &Run) -> bool {
+    let Ok(address) = tws::address().parse::<SocketAddr>() else {
+        return false;
+    };
+    run.line("operator", format!(">>> {RESTART}"));
+    print!("\x07");
+    let deadline = Instant::now() + RESTART_WAIT;
+    for wanted in [false, true] {
+        while TcpStream::connect_timeout(&address, Duration::from_secs(1)).is_ok() != wanted {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        run.line(
+            "step",
+            if wanted {
+                "TWS listens again"
+            } else {
+                "TWS closed the API port"
+            },
+        );
+    }
+    true
+}
+
+/// 1% below the last EUR.USD midpoint, on the 0.00005 grid, so that the order rests.
+async fn resting_price(run: &Run, client: &Client) -> Result<f64, Error> {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    loop {
+        let bars = client
+            .historical_data(&eurusd(), BarSize::Hour)
+            .what_to_show(WhatToShow::MidPoint)
+            .duration(5.days())
+            .fetch()
+            .await;
+        match bars {
+            Ok(data) => {
+                if let Some(bar) = data.bars.last() {
+                    return Ok((bar.close * 0.99 * 20_000.0).floor() / 20_000.0);
+                }
+            }
+            // The data farms take a while to connect after a login
+            Err(e) if Instant::now() < deadline => run.line("tws", format!("no price yet: {e}")),
+            Err(e) => return Err(e),
+        }
+        if Instant::now() >= deadline {
+            return Err(Error::InvalidArgument("no EUR.USD price".into()));
+        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
 }
 
 /// The statuses and permanent ids the open and completed lists hold for the order.
@@ -253,27 +259,48 @@ async fn listed(
     Ok(rows)
 }
 
-async fn cancel(run: &Run, client: &Client, order_id: i32) -> Result<Vec<String>, Error> {
-    Ok(orders::sequence(
-        &orders::cancel(run, client, order_id, WAIT).await?,
-    ))
+/// Every status of the order in the lists and on the update stream, from `from` for `limit`.
+async fn watch(
+    run: &Run,
+    client: &Client,
+    updates: &Updates,
+    order_id: i32,
+    order_ref: &str,
+    from: Instant,
+    limit: Duration,
+) -> Result<Vec<(String, i64)>, Error> {
+    run.line(
+        "step",
+        format!("watching for {} s; there is nothing to do", limit.as_secs()),
+    );
+    let started = Instant::now();
+    let mut states = Vec::new();
+    while started.elapsed() < limit {
+        tokio::time::sleep(Duration::from_secs(15).min(limit)).await;
+        states.extend(listed(run, client, order_id, order_ref).await?);
+    }
+    states.extend(updates.states(order_id, from));
+    states.sort();
+    states.dedup();
+    Ok(states)
 }
 
-/// Places one order and, when TWS holds it, takes it through the round.
+/// Places the order and takes it through the steps after the restart.
 async fn take(
     run: &Run,
     client: &Client,
     updates: &Updates,
     operator: &mut Operator,
-    number: usize,
-    round: &Round,
-) -> Result<(Seen, Hold, Vec<String>), Error> {
+) -> Result<Vec<Finding>, Error> {
+    let price = resting_price(run, client).await?;
+    if operator.ask(PLACE, &[]).await.is_none() {
+        return Ok(unreached("the input ended"));
+    }
     let mut seen = Seen::default();
-    let (contract, mut order) = far_limit(true);
-    order.total_quantity = QUANTITY;
-    order.order_ref = orders::unique_ref();
+    let order = orders::limit(Action::Buy, QUANTITY, price);
     let id = client.next_order_id();
     let placed = Instant::now();
+    let contract = eurusd();
     // A listing right behind the placement is what shows a held order as ApiPending
     let (replies, early) = tokio::join!(
         orders::place(run, client, id, &contract, &order, WAIT),
@@ -285,140 +312,96 @@ async fn take(
     states.extend(early.clone());
     let mut codes: Vec<i32> = replies.iter().filter_map(|r| r.code).collect();
     codes.extend(updates.codes(id, placed));
-    let hold = hold_of(&states, &codes);
-    seen.held = hold == Hold::Held;
-    let mut evidence = vec![format!(
-        "order {id}: listed at once {early:?}; codes {codes:?}; TWS: {hold:?}"
+    seen.held = hold_of(&states, &codes);
+    let held = vec![format!(
+        "order {id} at {price}: listed at once {early:?}; statuses {states:?}; codes {codes:?}"
     )];
-    if !seen.held {
-        cancel(run, client, id).await?;
-        return Ok((seen, hold, evidence));
-    }
+
+    seen.window = operator.ask(WINDOW, &["y", "n"]).await.unwrap_or_default();
+    let title = if seen.window == "y" {
+        operator.ask(TITLE, &[]).await.unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let opened = vec![format!("you answered {:?}; title {title:?}", seen.window)];
 
     let from = Instant::now();
-    seen.first_cancel = cancel(run, client, id).await?;
-    // TWS does not know an order it refused without saying so, and answers its cancel 10147
-    if !seen.first_cancel.iter().any(|s| s == "ApiCancelled") {
-        seen.held = false;
-        evidence.push(format!("first cancel: {:?}", seen.first_cancel));
-        operator.ask(&cleanup(), &[]).await;
-        return Ok((seen, Hold::NotCancelled, evidence));
-    }
+    seen.cancel = orders::sequence(&orders::cancel(run, client, id, WAIT).await?);
     seen.cancel_perm_id = updates
         .states(id, placed)
         .iter()
         .map(|(_, perm_id)| *perm_id)
         .find(|p| *p != 0)
         .unwrap_or(0);
-    let again = Instant::now();
-    seen.second_cancel = cancel(run, client, id).await?;
-    evidence.push(format!(
-        "first cancel: {:?}; second, {} s later: {:?}",
-        seen.first_cancel,
-        again.duration_since(from).as_secs(),
-        seen.second_cancel
-    ));
-    seen.later = listed(run, client, id, &order.order_ref).await?;
-
-    let cancels = format!(
-        "{:?}, then {:?} to a second cancel",
-        seen.first_cancel, seen.second_cancel
-    );
-    let asked = question(number, round, &format!("order {id}"), &cancels);
-    seen.answer = operator.ask(&asked, &ANSWERS).await.unwrap_or_default();
-    run.line("step", "watching for 2 minutes; there is nothing to do");
-    let watched = Instant::now();
-    while watched.elapsed() < WATCH {
-        tokio::time::sleep(Duration::from_secs(15)).await;
-        seen.later
-            .extend(listed(run, client, id, &order.order_ref).await?);
+    let cancelled = vec![format!(
+        "cancel: {:?}; permanent id {}",
+        seen.cancel, seen.cancel_perm_id
+    )];
+    let mut works = Vec::new();
+    if seen.held == Some(true) {
+        seen.before = watch(run, client, updates, id, &order.order_ref, from, AFTER_CANCEL).await?;
+        let prompt = if seen.window == "y" { ANSWER } else { LOOK };
+        let answered = Instant::now();
+        seen.answer = operator.ask(prompt, &[]).await.unwrap_or_default();
+        seen.after = watch(
+            run,
+            client,
+            updates,
+            id,
+            &order.order_ref,
+            answered,
+            AFTER_ANSWER,
+        )
+        .await?;
+        works.push(format!(
+            "statuses and permanent ids before the answer: {:?}",
+            seen.before
+        ));
+        works.push(format!("you clicked {:?}", seen.answer));
+        works.push(format!(
+            "statuses and permanent ids after it: {:?}",
+            seen.after
+        ));
+    } else {
+        works.push("not run: TWS did not hold the order".to_string());
     }
-    seen.later.extend(updates.states(id, from));
-    seen.later.sort();
-    seen.later.dedup();
-    evidence.push(format!(
-        "you answered {:?}; statuses and permanent ids after the first cancel: {:?}",
-        seen.answer, seen.later
-    ));
-    evidence.push(format!(
-        "cleanup cancel: {:?}",
-        cancel(run, client, id).await?
-    ));
-    // A held order shows in no listing, so only the person can see that it is gone.
-    operator.ask(&cleanup(), &[]).await;
-    Ok((seen, hold, evidence))
-}
-
-/// What to change in TWS when it did not hold an order.
-fn advice(hold: &Hold) -> &'static str {
-    match hold {
-        Hold::Held => "",
-        Hold::Sent => "TWS sent the order instead of holding it: check both settings, and click nothing before the probe asks",
-        Hold::Refused(codes) if codes.contains(&163) => "TWS refused the order for its price (163): set Percentage to 0 in the same Precautionary Settings panel",
-        Hold::Refused(_) => "TWS refused the order instead of holding it: see the codes above",
-        Hold::NotCancelled => "TWS did not answer the cancel with ApiCancelled, so it did not hold the order: see the answer above",
-    }
+    let cleanup = orders::sequence(&orders::cancel(run, client, id, WAIT).await?);
+    works.push(format!("cleanup cancel: {cleanup:?}"));
+    Ok(findings(&seen, [held, opened, cancelled, works]))
 }
 
 pub async fn run(run: Run, args: Args) -> Outcome {
-    for line in SETTINGS {
-        run.raw(line);
-    }
     if args.has(REHEARSE) {
         return Ok(rehearse(&run).await);
     }
     if !std::io::stdin().is_terminal() || net::unattended() {
         return Ok(unreached("no terminal: a person has to act in TWS"));
     }
-    let client = tws::connect(&run, CLIENT).await?;
-    let updates = Updates::watch(&run, &client, "client").await?;
     let mut operator = Operator::spawn(&run);
-    if operator
-        .ask(
-            "Set the settings above, close any open TWS window, and click nothing in TWS until asked. Then press Enter: the probe places the first order.",
-            &[],
-        )
-        .await
-        .is_none()
-    {
-        client.disconnect().await;
-        return Ok(unreached("the input ended"));
+    let client = tws::connect(&run, CLIENT).await?;
+    let ready = unticked(&run, &client, &mut operator).await?;
+    client.disconnect().await;
+    if !ready {
+        return Ok(unreached(
+            "Bypass Order Precautions for API Orders is still ticked",
+        ));
     }
-    let mut rounds = Vec::new();
-    let mut findings = Vec::new();
-    let mut why = "not run";
-    for (number, round) in (1..).zip(&ROUNDS) {
-        let (seen, hold, evidence) =
-            take(&run, &client, &updates, &mut operator, number, round).await?;
-        findings.push(Finding::new(claim(round), not_sent(&seen, round), evidence));
-        let unanswered = seen.answer.is_empty();
-        rounds.push(seen);
-        if hold == Hold::Held {
-            if unanswered {
-                why = "not run: the input ended";
-                break;
-            }
-            continue;
-        }
-        run.line("step", advice(&hold));
-        // The first order shows whether the settings work, before the person has to act
-        if number == 1 {
-            run.line("step", "stopping: run the probe again after that change");
-            why = "not run: TWS did not hold the first order";
-            break;
-        }
+    if !restarted(&run).await {
+        return Ok(unreached("no TWS restart seen"));
     }
-    findings.extend(
-        ROUNDS[rounds.len()..]
-            .iter()
-            .map(|round| Finding::not_observed(claim(round), why)),
+    let client = tws::connect_retrying(&run, CLIENT, RESTART_WAIT).await?;
+    let findings = if unticked(&run, &client, &mut operator).await? {
+        let updates = Updates::watch(&run, &client, "client").await?;
+        take(&run, &client, &updates, &mut operator).await?
+    } else {
+        unreached("Bypass Order Precautions for API Orders is ticked after the restart")
+    };
+    operator.ask(RESTORE, &[]).await;
+    let (_, bypass) = tws::api_settings(&client).await?;
+    run.line(
+        "tws",
+        format!("Bypass Order Precautions for API Orders: {bypass:?}"),
     );
-    let answers = rounds
-        .iter()
-        .map(|s| format!("{:?}", s.second_cancel))
-        .collect();
-    findings.push(Finding::new(SECOND, second_cancel(&rounds), answers));
-    run.line("step", RESTORE);
     client.disconnect().await;
     Ok(findings)
 }
@@ -426,17 +409,7 @@ pub async fn run(run: Run, args: Args) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn seen(held: bool, first: &str, cancel_perm_id: i64, answer: &str) -> Seen {
-        Seen {
-            held,
-            first_cancel: vec![first.into()],
-            cancel_perm_id,
-            second_cancel: vec!["10147".into()],
-            answer: answer.into(),
-            later: Vec::new(),
-        }
-    }
+    use Verdict::{Confirmed, NotObserved, Refuted};
 
     fn states(rows: &[(&str, i64)]) -> Vec<(String, i64)> {
         rows.iter()
@@ -444,90 +417,62 @@ mod tests {
             .collect()
     }
 
-    #[test]
-    fn verdict_that_tws_did_not_send_the_order() {
-        let case = |held, first, perm_id, later: &[(&str, i64)]| {
-            let mut seen = seen(held, first, perm_id, "t");
-            seen.later = states(later);
-            not_sent(&seen, &ROUNDS[0])
-        };
-        let quiet = [("ApiCancelled", 0), ("ApiPending", 0)];
-        assert_eq!(case(true, "ApiCancelled", 0, &[]), Verdict::Confirmed);
-        assert_eq!(case(true, "ApiCancelled", 0, &quiet), Verdict::Confirmed);
-        assert_eq!(
-            case(true, "ApiCancelled", 0, &[("Submitted", 0)]),
-            Verdict::Refuted
-        );
-        assert_eq!(
-            case(true, "ApiCancelled", 0, &[("Filled", 0)]),
-            Verdict::Refuted
-        );
-        assert_eq!(
-            case(true, "ApiCancelled", 0, &[("Cancelled", 7)]),
-            Verdict::Refuted
-        );
-        assert_eq!(case(false, "ApiCancelled", 0, &[]), Verdict::NotObserved);
-        assert_eq!(case(true, "Cancelled", 0, &[]), Verdict::NotObserved);
-        assert_eq!(case(true, "ApiCancelled", 7, &[]), Verdict::NotObserved);
-    }
-
-    #[test]
-    fn a_round_counts_only_the_action_it_asks_for() {
-        let cases = [
-            (0, "t", Verdict::Confirmed),
-            (0, "c", Verdict::NotObserved),
-            (0, "g", Verdict::NotObserved),
-            (1, "c", Verdict::Confirmed),
-            (1, "t", Verdict::NotObserved),
-            (2, "n", Verdict::Confirmed),
-            (2, "g", Verdict::Confirmed),
-            (2, "t", Verdict::NotObserved),
-            (2, "", Verdict::NotObserved),
-        ];
-        for (round, answer, expected) in cases {
-            let seen = seen(true, "ApiCancelled", 0, answer);
-            assert_eq!(
-                not_sent(&seen, &ROUNDS[round]),
-                expected,
-                "{round} {answer}"
-            );
+    fn seen(held: Option<bool>, window: &str, cancel: &str, answer: &str) -> Seen {
+        Seen {
+            held,
+            window: window.into(),
+            cancel: vec![cancel.into()],
+            answer: answer.into(),
+            ..Seen::default()
         }
     }
 
     #[test]
     fn a_new_order_is_held_until_tws_shows_it_sent_or_refused() {
-        assert_eq!(hold_of(&[], &[]), Hold::Held);
-        assert_eq!(hold_of(&states(&[("ApiPending", 0)]), &[383]), Hold::Held);
-        assert_eq!(hold_of(&states(&[("PreSubmitted", 0)]), &[]), Hold::Sent);
-        assert_eq!(hold_of(&states(&[("PendingSubmit", 7)]), &[]), Hold::Sent);
-        assert_eq!(hold_of(&[], &[399, 163]), Hold::Refused(vec![163]));
-        assert_eq!(
-            hold_of(&states(&[("Inactive", 0)]), &[]),
-            Hold::Refused(vec![])
-        );
+        assert_eq!(hold_of(&[], &[]), Some(true));
+        assert_eq!(hold_of(&states(&[("ApiPending", 0)]), &[]), Some(true));
+        assert_eq!(hold_of(&states(&[("PreSubmitted", 0)]), &[]), Some(false));
+        assert_eq!(hold_of(&states(&[("PendingSubmit", 7)]), &[]), Some(false));
+        assert_eq!(hold_of(&[], &[399, 163]), None);
+        assert_eq!(hold_of(&states(&[("Inactive", 0)]), &[]), None);
     }
 
     #[test]
-    fn verdict_of_the_second_cancel() {
-        let rounds = |answers: [&str; 3]| {
-            answers.map(|answer| {
-                let mut seen = seen(true, "ApiCancelled", 0, "n");
-                seen.second_cancel = vec![answer.into()];
-                seen
-            })
+    fn a_held_order_that_works_once_the_window_is_answered() {
+        let mut seen = seen(Some(true), "y", "ApiCancelled", "Yes");
+        seen.after = states(&[("Submitted", 7)]);
+        assert_eq!(judge(&seen), [Confirmed; 4]);
+    }
+
+    #[test]
+    fn the_last_claim_needs_a_held_order_cancelled_and_a_window_answered() {
+        let works = |held, cancel: &str, answer: &str, before: &[(&str, i64)], after| {
+            let mut seen = seen(held, "y", cancel, answer);
+            seen.before = states(before);
+            seen.after = states(after);
+            judge(&seen)[3]
         };
+        let quiet: &[(&str, i64)] = &[("ApiCancelled", 0), ("Cancelled", 7)];
+        let sent: &[(&str, i64)] = &[("Submitted", 0)];
+        assert_eq!(works(Some(true), "ApiCancelled", "OK", &[], quiet), Refuted);
+        assert_eq!(works(Some(true), "ApiCancelled", "OK", &[], sent), Confirmed);
+        assert_eq!(works(Some(true), "ApiCancelled", "n", &[], sent), NotObserved);
+        assert_eq!(works(Some(true), "ApiCancelled", "", &[], sent), NotObserved);
+        assert_eq!(works(Some(true), "Cancelled", "OK", &[], sent), NotObserved);
+        assert_eq!(works(Some(false), "ApiCancelled", "OK", &[], sent), NotObserved);
+        assert_eq!(works(Some(true), "ApiCancelled", "OK", sent, sent), NotObserved);
+    }
+
+    #[test]
+    fn a_run_with_no_window_and_a_sent_order() {
         assert_eq!(
-            second_cancel(&rounds(["10147", "10147", "10147"])),
-            Verdict::Confirmed
+            judge(&seen(Some(false), "n", "Cancelled", "")),
+            [Refuted, Refuted, NotObserved, NotObserved]
         );
+        assert_eq!(judge(&Seen::default()), [NotObserved; 4]);
         assert_eq!(
-            second_cancel(&rounds(["10147", "10148", "10147"])),
-            Verdict::Refuted
+            judge(&seen(Some(true), "n", "Cancelled", "n")),
+            [Confirmed, Refuted, Refuted, NotObserved]
         );
-        assert_eq!(
-            second_cancel(&rounds(["10147", "10147", "10147"])[..2]),
-            Verdict::NotObserved
-        );
-        assert_eq!(second_cancel(&[]), Verdict::NotObserved);
     }
 }

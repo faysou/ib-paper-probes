@@ -35,7 +35,7 @@ ends with a `VERDICT:` line. The same text goes to `runs/<UTC time>-<probe>.log`
 | `cargo run -- orders`               | Lists the open orders of the probe client ids; exit 4 when there is one |
 | `cargo run -- cancel`               | Cancels them; `--ids <client>:<order>,...` adds held orders             |
 | `cargo run -- place --client <id>`  | Places one EUR.USD order and leaves it at TWS; see `place --help`       |
-| `cargo run -- tws [--wait-ok <s>]`  | Checks that TWS answers and its data farms are OK; exit 3 when not      |
+| `cargo run -- tws [--wait-ok <s>]`  | Checks TWS and its data farms, and prints two API settings; exit 3 down |
 
 A run exits 0 when the probe ran to its end, whatever the verdict, 1 when it stopped on an error, 2
 when a safety check refused it, and 4 when an order stayed open.
@@ -93,7 +93,8 @@ printed evidence shows what TWS sent.
 | `orders_pending_1104`            | Network cut | What becomes of orders sent while TWS has lost its link?            |
 | `orders_listing_held_reply`      | Network cut | When are order lists requested during an outage answered?           |
 | `connect_restart_refusal`        | TWS restart | How does TWS refuse connections across a restart?                   |
-| `orders_api_hold`                | A person    | Does TWS still send a held order after `ApiCancelled`?              |
+| `orders_api_hold`                | A person    | Does TWS hold the first API order after a restart for a window?     |
+| `orders_master_client`           | FX open     | Which clients receive another client's live execution?              |
 
 Notes:
 
@@ -106,11 +107,14 @@ Notes:
   longer and longer delays after the order ended, to find when 10148 turns into 10147.
 - A probe that lacks a market data permission reports the claim as `NOT OBSERVED`.
 - Non-US stocks are routed through SMART, since TWS can refuse a directly routed order with 10311.
+- `orders_master_client` needs a Master API client ID, under Global Configuration > API > Settings.
+  It listens with that ID and with client 930, and places its orders as client 928.
 
 ## Held API orders
 
-`orders_api_hold` needs a person at TWS. TWS holds an order until someone transmits it, and the
-probe asks you to act on three held orders, one at a time, in about 10 minutes.
+`orders_api_hold` needs a person at TWS for about 10 minutes, a TWS restart included. It asks
+whether TWS, with the order precautions on, holds the first API order after a restart until someone
+answers a TWS window, and what becomes of an order cancelled while it is held.
 
 Rehearse first. This goes through every prompt, connects to nothing, and places no order:
 
@@ -118,32 +122,28 @@ Rehearse first. This goes through every prompt, connects to nothing, and places 
 cargo run -- run orders_api_hold --rehearse
 ```
 
-Set these in paper TWS before the run, and put them back after it:
+Then run it, and do what each prompt says:
 
-1. Under Global Configuration > API > Precautions, clear "Bypass Order Precautions for API Orders".
-1. Under Global Configuration > Presets > Stocks > Precautionary Settings, set Size Limit to 1.
+```bash
+cargo run -- run orders_api_hold
+```
 
-The probe places BUY 2 AAPL at 1.00, which breaks that limit and cannot fill. The settings follow
-IBKR's description of the precautions and have not been tried on a TWS, so the first order checks
-them. If TWS does not hold it, the probe cancels it, says what to change, and stops before you act.
+1. Under Global Configuration > API > Precautions, clear "Bypass Order Precautions for API Orders",
+   and click Apply, then OK. Leave the size limits as they normally are.
+1. Restart TWS: File > Exit, start it again, and log in to the paper account. Click nothing in the
+   windows TWS opens after the login.
+1. Press Enter. The probe places BUY 20,000 EUR.USD 1% below the market.
+1. Say whether a window is open, and type its title.
+1. When asked, answer the window so that it goes ahead, and type the button you clicked.
+1. Tick the setting again.
 
-Each prompt says what to click and what should happen. Answer with what you did:
-
-| Answer | You                    |
-| ------ | ---------------------- |
-| `t`    | transmitted the order  |
-| `c`    | cancelled it           |
-| `n`    | clicked nothing        |
-| `g`    | found nothing to click |
-
-- No prompt times out, and the 2-minute watch starts at your answer.
-- An answer that differs from what the round asks reads `NOT OBSERVED` for that round. In the
-  round that leaves the order alone, `g` counts as `n`.
-- If you stop the probe early, cancel any AAPL row at 1.00 in TWS, run `cargo run -- cancel`, and
-  put the settings back.
-
-On a Mac, [one command](../README.md#runs-that-need-a-person) runs this probe and then a network
-cut.
+- The probe reads the setting through the API, and places no order while it stays ticked.
+- When TWS sends the order instead of holding it, or opens no window, the probe records that,
+  cancels the order, and ends.
+- No prompt times out. The probe watches the order for 30 s after the cancel, and for 2 minutes
+  after your answer.
+- If you stop the probe early, run `cargo run -- cancel`, cancel any EUR.USD order it left in TWS,
+  and tick the setting again.
 
 ## Network cuts and TWS restarts
 

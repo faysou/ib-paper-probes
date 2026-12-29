@@ -71,7 +71,8 @@ The parts have their own guides and results:
 | `orders_pending_1104`            | network cut     | Orders sent during an outage, and the 1104 pending list |
 | `orders_listing_held_reply`      | network cut     | Order lists requested during an outage                  |
 | `connect_restart_refusal`        | TWS restart     | New connections across a TWS restart                    |
-| `orders_api_hold`                | a person at TWS | A held order whose cancel answers `ApiCancelled`        |
+| `orders_api_hold`                | a person at TWS | The first API order after a TWS restart                 |
+| `orders_master_client`           | FX open         | Who receives another client's live execution            |
 
 ### NautilusTrader adapter
 
@@ -85,21 +86,17 @@ The parts have their own guides and results:
 
 ## Runs that need a person
 
-On a Mac, one command runs [`orders_api_hold`](ibapi/README.md#held-api-orders) and then the
-`outage-short` probe of the NautilusTrader adapter, which turns Wi-Fi off for 2 minutes:
+[`orders_api_hold`](ibapi/README.md#held-api-orders) needs a person at TWS, who changes one
+setting, restarts TWS, and answers a window:
 
 ```bash
-scripts/run_api_hold_then_short_cut.sh --rehearse
-scripts/run_api_hold_then_short_cut.sh
+cd ibapi
+cargo run -- run orders_api_hold --rehearse
+cargo run -- run orders_api_hold
 ```
 
-The first line goes through the prompts with no order and no Wi-Fi change, and needs only
-`TWS_ACCOUNT`. The second needs what [outage probes](nautilus/outage/README.md#before-you-start)
-need. It takes about 20 minutes:
-
-1. You type `CUT` to allow the Wi-Fi cut. The command then checks TWS, the observer, and Wi-Fi.
-1. You act on three held orders in TWS, as each prompt says.
-1. You put the TWS settings back and type `DONE`. The cut then runs without you.
+The first run goes through the prompts and places no order. The outage probes that cut the network
+or restart TWS ask for their own confirmation; see [outage probes](nautilus/outage/README.md).
 
 ## Test a change
 

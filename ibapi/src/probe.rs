@@ -16,7 +16,7 @@ pub enum Need {
     NetworkCut,
     /// Someone, or a session script, has TWS restart.
     TwsRestart,
-    /// A person sets an option in TWS and acts on a held order when prompted.
+    /// A person changes TWS settings, restarts it, and answers it when prompted.
     Operator,
 }
 
