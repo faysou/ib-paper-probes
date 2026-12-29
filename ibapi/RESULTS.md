@@ -24,6 +24,7 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `contracts_price_units`           | Are the price increments of a pence stock in pounds?   | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_historical_ticks`    | What do historical tick requests return?               | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_one_second_bars`     | Does a long range of one-second bars come back whole?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `market_data_bar_ends_tick_limit` | How do bar ends and a refused tick request behave?     | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `farm_hmds_inactive`              | Does an idle HMDS farm report 2107?                    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_api_hold`                 | Does TWS hold an API order until a window is answered? | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_master_client`            | Which clients receive another client's live execution? | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
@@ -73,6 +74,15 @@ executions that day:
 - `last_n_days` 2 with a start time drew error 322, "Error processing request."
 - That morning, in an earlier TWS session, a 7-day request ended and held executions of 2026-12-28. Whether
   a TWS restart brings that back, and what caused it, is not settled.
+
+Bars at a request's end, and the tick-by-tick limit (`market_data_bar_ends_tick_limit`), AAPL trades
+and EUR.USD midpoints on Tuesday 2026-12-15, two runs on 2026-12-29:
+
+- The 17:00 hourly bar of a request ending 17:30 UTC is the 17:00 30-minute bar. Requests ending 20:30
+  and 22:00 UTC returned the same full hour, which differs: AAPL volume 1929153 against 848766.
+- A weekly bar whose request ends on that Tuesday, at 17:30 or 22:00 UTC, is dated 2026-12-15 and
+  holds the whole day. Ending Friday, it is dated 2026-12-18.
+- A sixth tick-by-tick instrument drew 10190. A cancel of that request drew 300 "Can't find EId".
 
 Positions during fills (`positions_during_fill`): two runs of 20 MES market orders, with executions,
 positions, and executions again requested about every 0.1 s. In 1,309 passes the two execution lists were

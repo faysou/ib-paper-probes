@@ -45,7 +45,7 @@ when a safety check refused it, and 4 when an order stayed open.
 - The port must be 7497 or 4002. The live ports 7496 and 4001, and any other port, are refused.
 - Every connection checks that TWS manages exactly one account, the one in `TWS_ACCOUNT`, and stops
   before any order otherwise.
-- Client ids are in `[898, 929]`.
+- Client ids are in `[898, 931]`.
 - The account code is masked as `DU***` in all output, as are the `submitter` user name and the
   frames that library warnings quote.
 - The program refuses to run when `IBAPI_RECORDING_DIR` or `IBAPI_RAW_CAPTURE_DIR` is set, because
@@ -70,33 +70,34 @@ printed evidence shows what TWS sent.
 
 ## Probes
 
-| Probe                            | Needs       | Question                                                            |
-| -------------------------------- | ----------- | ------------------------------------------------------------------- |
-| `account_updates_second_request` | TWS         | What does a second account-updates subscription get?                |
-| `positions_cancel_and_outage`    | TWS         | Does cancelPositions stop the reply it cancels?                     |
-| `orders_held`                    | TWS         | What does TWS do with a held order (`transmit` false)?              |
-| `orders_held_linked`             | TWS         | How do held parents and children, and a refused bracket stop, act?  |
-| `orders_cancel_refusals`         | TWS         | Which code answers a cancel of a working or finished order?         |
-| `orders_listings`                | TWS         | What do the order lists show after a cancel, and when they overlap? |
-| `orders_modify_refused`          | TWS         | Is an order still working after a refused modify?                   |
-| `orders_executions_days`         | TWS         | Does TWS end the executions reply for 0 to 7 days?                  |
-| `orders_executions_time_filter`  | TWS         | What does the executions time filter cut off?                       |
-| `orders_whatif`                  | TWS         | What does a what-if order return, and is it an order?               |
-| `orders_cancel_fill_race`        | FX open     | What does a cancel that races a fill draw?                          |
-| `orders_combo_fills`             | CME open    | How are the fills of a futures spread reported?                     |
-| `positions_during_fill`          | CME open    | Does a position reply count exactly the listed executions?          |
-| `contracts_price_units`          | LSE open    | Which unit are the price increments of a pence-quoted stock in?     |
-| `market_data_historical_ticks`   | TWS         | What do historical tick requests return?                            |
-| `market_data_one_second_bars`    | TWS         | Does a long range of one-second bars come back whole?               |
-| `farm_hmds_inactive`             | TWS, 40 min | Does an idle or restored HMDS farm report 2107?                     |
-| `link_short_cut`                 | Network cut | Does a very short cut bring a 1102 with no 1100?                    |
-| `link_long_outage`               | Network cut | Does a long outage end in 1102 or 1101, and do streams resume?      |
-| `link_session_during_outage`     | Network cut | What does a client that connects during an outage receive?          |
-| `orders_pending_1104`            | Network cut | What becomes of orders sent while TWS has lost its link?            |
-| `orders_listing_held_reply`      | Network cut | When are order lists requested during an outage answered?           |
-| `connect_restart_refusal`        | TWS restart | How does TWS refuse connections across a restart?                   |
-| `orders_api_hold`                | A person    | Does TWS hold an API order until someone answers a window?          |
-| `orders_master_client`           | FX open     | Which clients receive another client's live execution?              |
+| Probe                             | Needs       | Question                                                            |
+| --------------------------------- | ----------- | ------------------------------------------------------------------- |
+| `account_updates_second_request`  | TWS         | What does a second account-updates subscription get?                |
+| `positions_cancel_and_outage`     | TWS         | Does cancelPositions stop the reply it cancels?                     |
+| `orders_held`                     | TWS         | What does TWS do with a held order (`transmit` false)?              |
+| `orders_held_linked`              | TWS         | How do held parents and children, and a refused bracket stop, act?  |
+| `orders_cancel_refusals`          | TWS         | Which code answers a cancel of a working or finished order?         |
+| `orders_listings`                 | TWS         | What do the order lists show after a cancel, and when they overlap? |
+| `orders_modify_refused`           | TWS         | Is an order still working after a refused modify?                   |
+| `orders_executions_days`          | TWS         | Does TWS end the executions reply for 0 to 7 days?                  |
+| `orders_executions_time_filter`   | TWS         | What does the executions time filter cut off?                       |
+| `orders_whatif`                   | TWS         | What does a what-if order return, and is it an order?               |
+| `orders_cancel_fill_race`         | FX open     | What does a cancel that races a fill draw?                          |
+| `orders_combo_fills`              | CME open    | How are the fills of a futures spread reported?                     |
+| `positions_during_fill`           | CME open    | Does a position reply count exactly the listed executions?          |
+| `contracts_price_units`           | LSE open    | Which unit are the price increments of a pence-quoted stock in?     |
+| `market_data_historical_ticks`    | TWS         | What do historical tick requests return?                            |
+| `market_data_one_second_bars`     | TWS         | Does a long range of one-second bars come back whole?               |
+| `market_data_bar_ends_tick_limit` | FX open     | How do bar ends and a refused tick-by-tick request behave?          |
+| `farm_hmds_inactive`              | TWS, 40 min | Does an idle or restored HMDS farm report 2107?                     |
+| `link_short_cut`                  | Network cut | Does a very short cut bring a 1102 with no 1100?                    |
+| `link_long_outage`                | Network cut | Does a long outage end in 1102 or 1101, and do streams resume?      |
+| `link_session_during_outage`      | Network cut | What does a client that connects during an outage receive?          |
+| `orders_pending_1104`             | Network cut | What becomes of orders sent while TWS has lost its link?            |
+| `orders_listing_held_reply`       | Network cut | When are order lists requested during an outage answered?           |
+| `connect_restart_refusal`         | TWS restart | How does TWS refuse connections across a restart?                   |
+| `orders_api_hold`                 | A person    | Does TWS hold an API order until someone answers a window?          |
+| `orders_master_client`            | FX open     | Which clients receive another client's live execution?              |
 
 Notes:
 
@@ -108,6 +109,7 @@ Notes:
 - `orders_cancel_refusals --timing` and `--timing-filled` run only a series of second cancels at
   longer and longer delays after the order ended, to find when 10148 turns into 10147.
 - A probe that lacks a market data permission reports the claim as `NOT OBSERVED`.
+- `market_data_bar_ends_tick_limit --day <yyyy-mm-dd>` asks about another finished Tuesday.
 - Non-US stocks are routed through SMART, since TWS can refuse a directly routed order with 10311.
 - `orders_master_client` needs a Master API client ID, under Global Configuration > API > Settings.
   It listens with that ID and with client 930, and places its orders as client 928.

@@ -48,33 +48,34 @@ The parts have their own guides and results:
 
 `cargo run -- list` in `ibapi/` shows what each probe places, how long it takes, and its options.
 
-| Probe                            | Needs           | What it shows                                           |
-| -------------------------------- | --------------- | ------------------------------------------------------- |
-| `account_updates_second_request` | TWS             | A second account-updates subscription                   |
-| `positions_cancel_and_outage`    | TWS             | `cancelPositions`, and positions during an outage       |
-| `orders_held`                    | TWS             | Held orders (`transmit` false)                          |
-| `orders_held_linked`             | TWS             | Held linked orders, and a refused stop                  |
-| `orders_cancel_refusals`         | TWS             | The codes that refuse a cancel                          |
-| `orders_listings`                | TWS             | Order lists after a cancel and when requests overlap    |
-| `orders_modify_refused`          | TWS             | An order after TWS refuses its modify                   |
-| `orders_executions_days`         | TWS             | Whether TWS ends an executions reply for past days      |
-| `orders_executions_time_filter`  | TWS             | What the execution time filter cuts off                 |
-| `orders_whatif`                  | TWS             | What-if orders and their order IDs                      |
-| `orders_cancel_fill_race`        | FX open         | A cancel that races a fill                              |
-| `orders_combo_fills`             | CME open        | Fills of a futures calendar spread                      |
-| `contracts_price_units`          | LSE open        | Price units of a stock quoted in pence                  |
-| `market_data_historical_ticks`   | TWS             | Historical tick counts, boundaries, and pages           |
-| `positions_during_fill`          | CME open        | Positions compared with executions during fills         |
-| `market_data_one_second_bars`    | TWS             | A long range of one-second bars                         |
-| `farm_hmds_inactive`             | TWS             | When the historical data farm reports inactive          |
-| `link_short_cut`                 | network cut     | A cut shorter than TWS's loss detection                 |
-| `link_long_outage`               | network cut     | 1101 or 1102 after a long outage, and open streams      |
-| `link_session_during_outage`     | network cut     | Connecting while TWS has lost its link to IB            |
-| `orders_pending_1104`            | network cut     | Orders sent during an outage, and the 1104 pending list |
-| `orders_listing_held_reply`      | network cut     | Order lists requested during an outage                  |
-| `connect_restart_refusal`        | TWS restart     | New connections across a TWS restart                    |
-| `orders_api_hold`                | a person at TWS | An API order held until a TWS window is answered        |
-| `orders_master_client`           | FX open         | Who receives another client's live execution            |
+| Probe                             | Needs           | What it shows                                           |
+| --------------------------------- | --------------- | ------------------------------------------------------- |
+| `account_updates_second_request`  | TWS             | A second account-updates subscription                   |
+| `positions_cancel_and_outage`     | TWS             | `cancelPositions`, and positions during an outage       |
+| `orders_held`                     | TWS             | Held orders (`transmit` false)                          |
+| `orders_held_linked`              | TWS             | Held linked orders, and a refused stop                  |
+| `orders_cancel_refusals`          | TWS             | The codes that refuse a cancel                          |
+| `orders_listings`                 | TWS             | Order lists after a cancel and when requests overlap    |
+| `orders_modify_refused`           | TWS             | An order after TWS refuses its modify                   |
+| `orders_executions_days`          | TWS             | Whether TWS ends an executions reply for past days      |
+| `orders_executions_time_filter`   | TWS             | What the execution time filter cuts off                 |
+| `orders_whatif`                   | TWS             | What-if orders and their order IDs                      |
+| `orders_cancel_fill_race`         | FX open         | A cancel that races a fill                              |
+| `orders_combo_fills`              | CME open        | Fills of a futures calendar spread                      |
+| `contracts_price_units`           | LSE open        | Price units of a stock quoted in pence                  |
+| `market_data_historical_ticks`    | TWS             | Historical tick counts, boundaries, and pages           |
+| `positions_during_fill`           | CME open        | Positions compared with executions during fills         |
+| `market_data_one_second_bars`     | TWS             | A long range of one-second bars                         |
+| `market_data_bar_ends_tick_limit` | FX open         | Bars at a request's end, and a refused tick request     |
+| `farm_hmds_inactive`              | TWS             | When the historical data farm reports inactive          |
+| `link_short_cut`                  | network cut     | A cut shorter than TWS's loss detection                 |
+| `link_long_outage`                | network cut     | 1101 or 1102 after a long outage, and open streams      |
+| `link_session_during_outage`      | network cut     | Connecting while TWS has lost its link to IB            |
+| `orders_pending_1104`             | network cut     | Orders sent during an outage, and the 1104 pending list |
+| `orders_listing_held_reply`       | network cut     | Order lists requested during an outage                  |
+| `connect_restart_refusal`         | TWS restart     | New connections across a TWS restart                    |
+| `orders_api_hold`                 | a person at TWS | An API order held until a TWS window is answered        |
+| `orders_master_client`            | FX open         | Who receives another client's live execution            |
 
 ### NautilusTrader adapter
 
