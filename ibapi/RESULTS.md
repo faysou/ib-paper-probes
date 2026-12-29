@@ -64,6 +64,16 @@ An earlier form of `orders_api_hold` saw the size precaution on 2026-12-29. With
 of 1, TWS held an AAPL order (`ApiPending`, notice 383). The cancel drew `Cancelled`, 202 "Order was
 discarded", and 161, with a permanent ID: TWS drops such an order for good.
 
+Executions of earlier days (`orders_executions_days`), two runs on the evening of 2026-12-29, with 316
+executions that day:
+
+- `last_n_days` 0 returned all 316 and its end in about 10 ms.
+- Each of `last_n_days` 1 to 7 returned the same 316, none of an earlier day, and no end within 30 s. A
+  request without days right after was answered as usual.
+- `last_n_days` 2 with a start time drew error 322, "Error processing request."
+- That morning, in an earlier TWS session, a 7-day request ended and held executions of 2026-12-28. Whether
+  a TWS restart brings that back, and what caused it, is not settled.
+
 Positions during fills (`positions_during_fill`): two runs of 20 MES market orders, with executions,
 positions, and executions again requested about every 0.1 s. In 1,309 passes the two execution lists were
 equal, and each position counted exactly those executions. In 4 more passes an execution arrived in

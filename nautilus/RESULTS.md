@@ -69,7 +69,7 @@ Three runs of `combo_fill_while_down`, with a persisted cache, give the same ver
   reconciliation lookback of one day, TWS then refuses the next executions request with error 322,
   and the node does not start. The probe `orders_executions_days` shows it without the adapter: TWS
   sent the executions of the current day and no end for any request of 1 to 7 days, and ended a
-  request without days in 10 ms. In the morning of the same day a 7-day request had ended and
+  request without days in 10 ms. A request with a start time drew error 322 at once. In the morning of the same day a 7-day request had ended and
   returned the executions of the day before. The cause in TWS is unknown.
 - **Cached external orders**: a restarted node with a persisted cache logs
   `Failed to add external order to cache` for orders that the cache already holds.
