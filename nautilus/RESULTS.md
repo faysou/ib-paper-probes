@@ -93,8 +93,8 @@ Three runs of `combo_fill_while_down`, with a persisted cache, give the same ver
   In the morning of the same day a 7-day request had ended and returned the executions of the day
   before. In the same TWS session, soon after midnight UTC,
   requests of 2 to 5 days ended in under a second. The next ones of 6 and 7 days did not end, and a
-  minute later none of 2 to 7 days did. Whether the longer request causes that is not known yet. The current day of a
-  request starts at midnight UTC.
+  minute later none of 2 to 7 days did. After a restart of TWS, none of 1 to 7 days ended. The cause is
+  not known. The current day of a request starts at midnight UTC.
 - **Cached external orders**: a restarted node with a persisted cache logs
   `Failed to add external order to cache` for orders that the cache already holds.
 - **Not observed**: another client's live fill, which rust-ibapi 6.3.0 passes to no subscription,

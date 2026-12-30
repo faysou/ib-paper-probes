@@ -85,13 +85,15 @@ Two runs on 2026-12-30, at 00:05 and 00:06 UTC, in the same TWS session as the e
 | 6 and 7       | 405 executions, no end        | 405 executions, no end        |
 
 - **Day**: a day starts at midnight UTC. At 23:06 UTC, 0 days returned all executions of the UTC day.
-- **Unanswered requests**: whether the request for 6 days stops the later ones is not known yet. The
-  probe now asks again, after its first request without an end, for the days TWS answered before it.
+- **Cause**: not known. A long request is not needed for it: after the restart, the first request was
+  for 2 days.
 - **Same session, 08:40 UTC**: with 102 executions that day, 0 days ended in 25 ms, and none of 1 to 7
-  days ended. TWS had reconnected to IB at 05:17 UTC, so a new connection to IB does not help. No run
-  came right after a restart of TWS.
+  days ended. TWS had reconnected to IB at 05:17 UTC, so a new connection to IB does not help.
+- **After a restart of TWS**: at 09:02 UTC, 45 s after TWS started, the first request, 2 days with a
+  start time, got no end. After it, 0 days ended and none of 1 to 7 days did, so a restart does not
+  help either.
 - **Start time**: every request with a start time drew error 322, also as the first request of a
-  connection. No run has sent one before TWS left another request without an end.
+  connection. The one exception is the first request after the restart, which got no reply.
 
 Bars at a request's end, and the tick-by-tick limit (`market_data_bar_ends_tick_limit`), AAPL trades
 and EUR.USD midpoints on Tuesday 2026-12-15, two runs on 2026-12-29:
