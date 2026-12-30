@@ -199,7 +199,8 @@ pub(crate) fn owning_order_status<'a>(
     reference: &str,
     order: &str,
 ) -> Option<&'a str> {
-    let (_, update) = text.split_once("execution::updates: ")?;
+    let (_, entry) = text.split_once("nautilus_interactive_brokers::execution::updates")?;
+    let (_, update) = entry.split_once(": ")?;
     if let Some(open) = update.strip_prefix("Received open order: order_id=") {
         let (order_id, fields) = open.split_once(", status=")?;
         let (status, order_ref) = fields.split_once(", order_ref=")?;

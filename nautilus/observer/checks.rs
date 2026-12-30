@@ -37,9 +37,11 @@ pub(crate) fn mark_at(text: &str, name: &str) -> Option<Timestamp> {
 }
 
 pub(crate) fn execution_notice(text: &str, code: u16) -> bool {
-    text.contains(&format!(
-        "execution::updates: Received IB order notice: [{code}]"
-    ))
+    text.split_once("nautilus_interactive_brokers::execution::")
+        .and_then(|(_, entry)| entry.split_once(": "))
+        .is_some_and(|(_, message)| {
+            message.starts_with(&format!("Received IB order notice: [{code}]"))
+        })
 }
 
 pub(crate) fn execution_link_restored(text: &str) -> bool {

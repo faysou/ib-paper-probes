@@ -263,7 +263,7 @@ class RaceReplay(unittest.TestCase):
             )
             log = [f"{stamp(-121000)} START Cut clients data=930 exec=931 check=933"]
             node = [
-                f"{stamp(1000)} [INFO] OUTAGE-001.nautilus_interactive_brokers::execution::updates: "
+                f"{stamp(1000)} [INFO] OUTAGE-001.nautilus_interactive_brokers::execution::updates::notices: "
                 "Received IB order notice: [1102]"
             ]
             for number, ref in enumerate(REFS, 1):

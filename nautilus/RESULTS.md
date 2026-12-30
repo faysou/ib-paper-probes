@@ -149,4 +149,37 @@ for bars is the same:
 - **Not observed**: keep-up-to-date bars, cancel after 10182, API socket restart, and fill
   commission sequence.
 
-The `long`, `long20`, and `listings` modes have no result for this adapter version.
+The `all` run with `FILL_DURING_CUT=1` on 2026-12-30, with NautilusTrader `ce794ebdcf`, covered the
+restart and the cuts of 2 and 6 minutes:
+
+| Check                              | Restart      | 2-minute cut | 6-minute cut |
+| ---------------------------------- | ------------ | ------------ | ------------ |
+| Quotes after restore               | PASS         | PASS         | PASS         |
+| 5-second bars after cut            | NOT OBSERVED | PASS         | PASS         |
+| Minute bars after outage           | PASS         | PASS         | PASS         |
+| Keep-up-to-date bars               | NOT OBSERVED | NOT OBSERVED | NOT OBSERVED |
+| Cancel after 10182                 | NOT OBSERVED | NOT OBSERVED | NOT OBSERVED |
+| API socket restart                 | PASS         | NOT OBSERVED | NOT OBSERVED |
+| Orders across cut                  | NOT OBSERVED | INCONCLUSIVE | INCONCLUSIVE |
+| Acceptance timing                  | PASS         | PASS         | PASS         |
+| Shutdown cancels                   | PASS         | PASS         | PASS         |
+| Historical ticks across cut        | NOT OBSERVED | PASS         | PASS         |
+| Account summary across cut         | NOT OBSERVED | PASS         | PASS         |
+| Fill commission sequence           | PASS         | PASS         | PASS         |
+| Cash per currency                  | PASS         | PASS         | PASS         |
+| Equity across restart              | PASS         |              |              |
+| Fills across restart               | PASS         |              |              |
+| Fill during cut                    |              | PASS         | PASS         |
+| Order recovered after link restore |              | PASS         | PASS         |
+| Cash and position after fills      | PASS         | PASS         | PASS         |
+
+- **Orders across cut**: the observer looked for TWS's link notices under an older log module name.
+  It therefore sent no order 30 seconds after the lost link and did not compare the orders with TWS
+  after the restore. The observer now finds the notices.
+- **Order recovered after link restore**: the run printed `INCONCLUSIVE` for the same reason. The
+  table shows the verdict of the corrected observer on the recorded logs.
+- **`long20`**: no cut took place. TWS sent no reply to the EUR/USD contract request within 30
+  seconds, 5 minutes after the 6-minute cut ended, so the node stopped at startup. Half an hour later
+  TWS answered the same request in 0.2 seconds.
+
+The `long20` and `listings` modes have no result for this adapter version.

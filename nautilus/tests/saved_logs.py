@@ -22,7 +22,7 @@ def suite_text():
 TRADE = "00001111.00000124.01.01"
 REF = "O-20261208-104024-001-000-1"
 STREAMS = "nautilus_interactive_brokers::data::streams::bars:"
-UPDATES = "nautilus_interactive_brokers::execution::updates:"
+UPDATES = "nautilus_interactive_brokers::execution::updates::notices:"
 ENTRY = "O-20261208-095800-001-000-2"
 EXIT = "O-20261208-095801-001-000-3"
 SOLD = "00001111.00000124.03.01"
