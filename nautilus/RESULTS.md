@@ -189,6 +189,17 @@ the end the adapter tried to reconnect, denied each new cancel because it was no
 the two orders sent during the cut `SUBMITTED`. The `FAIL` rows of that run, for quotes and bars after
 the restore, come from the closed port.
 
+A `short` run with `FILL_DURING_CUT=1` followed on the same day, with the corrected observer and a cut
+of 2 minutes:
+
+- **Orders across cut**: `HELD`. The order canceled during the cut, the order sent before TWS reported
+  the lost link, and the order that filled agree with TWS after the restore. The order sent 30 seconds
+  after TWS lost its link stayed `ApiPending` in TWS, which never sent it to IB. The adapter kept it
+  `SUBMITTED`, and TWS listed no open order at the end.
+- **Fills, cash, positions, quotes, and bars**: passed. Seven minute bars equal the download.
+- **Acceptance timing and shutdown cancels**: `INCONCLUSIVE`, because of the held order alone.
+- **Historical ticks across cut**: `NOT OBSERVED`. The reply ended one second before the cut.
+
 - **Before a cut**: check that the daily restart time in TWS falls outside the run.
 
 The `long20` and `listings` modes have no result for this adapter version.
