@@ -63,6 +63,7 @@ one `VERDICT:` line. The exit status is 0 whatever the verdict.
 | `fill_during_start`           | A fill that arrives between two of the node's startup reads         | yes                      |
 | `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | yes                      |
 | `held_order`                  | An order that TWS holds behind an order precaution (TWS setting)    | yes                      |
+| `startup_chains`              | A node loads the chain of a contract configured by its ID           | yes                      |
 | `leftovers`                   | No order is left open                                               | no                       |
 
 The scenarios above `fill_during_start` in the table need the FX market open, and trade EUR/USD,
@@ -111,6 +112,17 @@ either side sends. Each step prints the reads it saw, with their times.
 
 The node's orders wait at TWS under a time condition that an earlier node run gave them. A case
 reads `NOT OBSERVED` when TWS had the fill before the aim.
+
+### Startup chains
+
+`startup_chains` places nothing. Each case configures one contract by its IB contract ID, which it
+reads from TWS, and compares the contracts per expiry in the node's cache with those TWS lists.
+
+| Case             | Configured contract                          | Chain                            |
+| ---------------- | -------------------------------------------- | -------------------------------- |
+| `futures`        | The front MES contract, by ID alone          | MES futures                      |
+| `stock_options`  | SPY, by ID and security type, no exchange    | SPY options of the next two days |
+| `future_options` | Continuous MES, by ID and type, no exchange  | MES options of the next two days |
 
 ### Held order
 

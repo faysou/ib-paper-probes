@@ -32,6 +32,7 @@ SCENARIOS = (
     "fill_during_start",
     "combo_fill_while_down",
     "held_order",
+    "startup_chains",
     "leftovers",
 )
 VERDICTS = {True: "CONFIRMED", False: "REFUTED", None: "NOT OBSERVED"}
@@ -65,6 +66,10 @@ class Phase:
     # The execution client connects through a relay that steps can cut
     relay: bool = False
     instruments: tuple = ("EUR/USD.IDEALPRO",)
+    # Returns the contract dictionaries that the node loads at its start
+    contracts: Callable = tuple
+    # How long the node's clients may take to connect, which includes loading instruments
+    connect_seconds: int = 90
     quotes: bool = True
     # The port of the cache database, when the node keeps its cache across restarts
     cache: Callable | None = None

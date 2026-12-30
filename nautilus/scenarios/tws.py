@@ -170,6 +170,26 @@ class Tws:
             execution["commission"] = commissions.get(execution_id)
         return executions
 
+    def contracts(self, security_type, symbol, exchange, expiry=""):
+        """Returns the contracts TWS lists for a description, unexpired ones only."""
+        contract = ("0", symbol, security_type, expiry, "0", "", "", exchange, "", "USD")
+        # Local symbol, trading class, include expired, security ID type and ID, and issuer ID
+        self.send("9", "8", "1", *contract, "", "", "0", "", "", "")
+        rows = []
+        for fields in self.until("52"):
+            if fields[0] == "4" and fields[2] == "1":
+                raise RuntimeError(f"TWS refused the contract request: {fields[3:5]}")
+            if fields[0] == "10":
+                rows.append(
+                    {
+                        "expiry": fields[4].split(" ")[0],
+                        "local_symbol": fields[9],
+                        "trading_class": fields[11],
+                        "contract_id": int(fields[12]),
+                    }
+                )
+        return rows
+
     def account_values(self):
         """Returns {(key, currency): value} of the account download.
 

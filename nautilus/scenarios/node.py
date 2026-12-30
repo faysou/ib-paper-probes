@@ -117,6 +117,7 @@ def build(phase, port, logs):
         base_currency = model.Currency.from_str(currencies[0])
     provider = ib.InteractiveBrokersInstrumentProviderConfig(
         load_ids={model.InstrumentId.from_str(i) for i in phase.instruments},
+        load_contracts=list(phase.contracts()),
         convert_exchange_to_mic_venue=False,
     )
     data = ib.InteractiveBrokersDataClientConfig(
@@ -148,7 +149,7 @@ def build(phase, port, logs):
         LiveNode.builder("IB-PROBE", model.TraderId.from_str(phase.trader), Environment.LIVE)
         .with_logging(LoggerConfig(**logging))
         .with_reconciliation(True)
-        .with_timeout_connection_secs(90)
+        .with_timeout_connection_secs(phase.connect_seconds)
         .with_delay_post_stop_secs(5)
         .add_data_client(None, ib.InteractiveBrokersDataClientFactory(), data)
         .add_exec_client(None, ib.InteractiveBrokersExecutionClientFactory(), execution)

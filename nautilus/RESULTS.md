@@ -10,7 +10,7 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
 | `order_life`                  | Accept, modify, cancel, and fill reach node and TWS                 | CONFIRMED    | 2026-12-30 |
 | `bracket_accepted`            | A good bracket stays linked, with and without an entry fill         | CONFIRMED    | 2026-12-30 |
 | `bracket_refused`             | A refused stop or take profit ends the whole bracket                | CONFIRMED    | 2026-12-30 |
-| `bracket_entry_filled`        | A refused stop when the entry fills before the cancel               | CONFIRMED    | 2026-12-29 |
+| `bracket_entry_filled`        | A refused stop when the entry fills before the cancel               | CONFIRMED    | 2026-12-30 |
 | `bracket_strategy_cancel`     | A strategy cancel that races its own submit                         | CONFIRMED    | 2026-12-30 |
 | `account_equity`              | Cash per currency and equity match TWS                              | CONFIRMED    | 2026-12-30 |
 | `bars_history`                | Live one-minute bars equal the history download                     | CONFIRMED    | 2026-12-29 |
@@ -21,6 +21,7 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
 | `fill_during_start`           | A fill that arrives between two of the node's startup reads         | CONFIRMED    | 2026-12-30 |
 | `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | CONFIRMED    | 2026-12-30 |
 | `held_order`                  | An order that TWS holds behind an order precaution                  | CONFIRMED    | 2026-12-30 |
+| `startup_chains`              | A node loads the chain of a contract configured by its ID           | CONFIRMED    | 2026-12-30 |
 | `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-30 |
 
 - **`finished_while_disconnected`**: the node cancels with `cancel_all_orders`, which sends the
@@ -34,6 +35,9 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
   not reached. TWS reported 949 as its Master API client ID and sent the fill to that client, and
   rust-ibapi 6.3.0 passes another client's live execution to no subscription. See
   `orders_master_client` in the [library results](../ibapi/RESULTS.md).
+- **`startup_chains`**: five MES months, 996 SPY options, and 1,016 MES options, as many per expiry as
+  TWS listed. A first SPY run stopped at a connection limit of 90 s, and later ones took under 40 s;
+  the scenario now allows 400 s. The MES options take longest, about 80 s per client.
 
 ## Fills during a start and while the node is down
 
