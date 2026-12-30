@@ -37,7 +37,9 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
   `orders_master_client` in the [library results](../ibapi/RESULTS.md).
 - **`startup_chains`**: five MES months, 996 SPY options, and 1,016 MES options, as many per expiry as
   TWS listed. A first SPY run stopped at a connection limit of 90 s, and later ones took under 40 s;
-  the scenario now allows 400 s. The MES options take longest, about 80 s per client.
+  the scenario now allows 400 s. The MES options took about
+  80 s per client while the adapter asked for each option list once per futures month, and take about
+  20 s since it asks once.
 
 ## Fills during a start and while the node is down
 

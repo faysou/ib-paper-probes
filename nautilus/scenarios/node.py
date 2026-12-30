@@ -24,6 +24,9 @@ from relay import AimRelay, Relay
 from runner import DATA_CLIENT_ID, EXEC_CLIENT_ID, STARTUP, VERDICTS
 
 WARMUP_SECONDS = 8
+# How long the first step waits for a quote. Around the FX close of 17:00 New York, EUR/USD can go
+# a minute without one
+QUOTE_SECONDS = 120
 
 
 class Probe(Strategy):
@@ -71,7 +74,15 @@ class Probe(Strategy):
         STARTUP["seconds"] = time.monotonic() - self.built
         if self.quotes:
             self.subscribe_quotes(orders.instrument_id(model), client_id=self.client)
-        self.later(WARMUP_SECONDS, self.next_step)
+        self.later(WARMUP_SECONDS, self.first_step)
+
+    def first_step(self):
+        waited = time.monotonic() - self.built - STARTUP["seconds"]
+        quoted = self.cache.quote(orders.instrument_id(model)) is not None
+        if self.quotes and not quoted and waited < QUOTE_SECONDS:
+            self.later(2, self.first_step)
+        else:
+            self.next_step()
 
     def next_step(self):
         if not self.steps:
