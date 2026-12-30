@@ -62,7 +62,7 @@ one `VERDICT:` line. The exit status is 0 whatever the verdict.
 | `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | yes                      |
 | `fill_during_start`           | A fill that arrives between two of the node's startup reads         | yes                      |
 | `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | yes                      |
-| `held_order`                  | An order that TWS holds behind an order precaution (needs a person) | yes                      |
+| `held_order`                  | An order that TWS holds behind an order precaution (TWS setting)    | yes                      |
 | `leftovers`                   | No order is left open                                               | no                       |
 
 The scenarios above `fill_during_start` in the table need the FX market open, and trade EUR/USD,
@@ -114,29 +114,14 @@ reads `NOT OBSERVED` when TWS had the fill before the aim.
 
 ### Held order
 
-`held_order` needs a person at TWS. Rehearse it first; this shows every prompt, connects to nothing,
-and places no order:
+`held_order` needs one TWS setting changed by hand:
 
-```bash
-python3 run.py run held_order --rehearse
-```
-
-It needs an adapter whose execution client config has `cancel_precaution_held_orders`. Without that
-option, the scenario stops before it places anything. Then, in a terminal:
-
-```bash
-python3 run.py run held_order
-```
-
-1. Untick "Bypass Order Precautions for API Orders" when asked. The scenario reads the setting
-   through the API, and places no order while it stays ticked.
-1. Case `rejected`: the scenario places BUY 1 MES, 2% below the last price. Say whether TWS still
-   lists an MES order.
-1. Case `kept`: discard the first held order in TWS when asked, and transmit the second by hand.
+1. In Global Configuration > API > Precautions, untick "Bypass Order Precautions for API Orders".
+   The scenario reads the setting through the API, and places no order while it is ticked.
+1. Run `python3 run.py run held_order`. It places BUY 1 MES, 2% below the last price.
 1. Tick the setting again.
 
-The account needs no MES market data, which is what makes TWS hold the order with error 354. If you
-stop the run early, cancel any MES order left in TWS and tick the setting again.
+The account needs no MES market data, which is what makes TWS hold the order with error 354.
 
 ## Outage probes
 

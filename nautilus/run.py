@@ -167,7 +167,7 @@ def main(argv):
         if name.startswith("outage-") and mode in OUTAGE:
             return run_outage(mode, arguments)
     raise SystemExit(
-        "Usage: run.py list | run.py run SCENARIO [CASE...|--rehearse] | "
+        "Usage: run.py list | run.py run SCENARIO [CASE...] | "
         "run.py run outage-MODE [--confirm CUT,RESTART]"
     )
 

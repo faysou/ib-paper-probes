@@ -1,6 +1,5 @@
 """A paper LiveNode on the adapter, with a strategy that runs the steps of a phase."""
 
-import threading
 import time
 import traceback
 from datetime import UTC, datetime, timedelta
@@ -82,35 +81,7 @@ class Probe(Strategy):
         print(f"STEP {step.text}", flush=True)
         if step.act:
             step.act(self)
-        if step.prompt:
-            self.wait_for_person(step)
-        else:
-            self.later(step.seconds, lambda: self.judge(step))
-
-    def wait_for_person(self, step):
-        """Asks and waits for Enter on a thread, so that the node goes on meanwhile."""
-        print(f">>> {step.prompt}\a", flush=True)
-        answer = []
-
-        def ask():
-            try:
-                answer.append(input())
-            except EOFError:
-                answer.append(None)
-
-        def poll():
-            if not answer:
-                self.later(1, poll)
-            elif answer[0] is None:
-                print("  NOT OBSERVED: the input ended", flush=True)
-                self.results.append(None)
-                self.finish()
-            else:
-                self.memo["answer"] = answer[0].strip().lower()
-                self.later(step.seconds, lambda: self.judge(step))
-
-        threading.Thread(target=ask, daemon=True).start()
-        poll()
+        self.later(step.seconds, lambda: self.judge(step))
 
     def judge(self, step):
         result, evidence = step.check(self)
@@ -167,7 +138,6 @@ def build(phase, port, logs):
         fetch_all_open_orders=phase.all_orders,
         instrument_provider=provider,
         base_currency=base_currency,
-        **dict(phase.options),
     )
     level = LogLevel.WARNING if phase.warnings else LogLevel.ERROR
     logging = {"stdout_level": level, "is_colored": False}

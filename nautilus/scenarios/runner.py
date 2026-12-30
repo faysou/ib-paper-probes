@@ -34,7 +34,6 @@ SCENARIOS = (
     "held_order",
     "leftovers",
 )
-REHEARSE = "--rehearse"
 VERDICTS = {True: "CONFIRMED", False: "REFUTED", None: "NOT OBSERVED"}
 # Client IDs of the scenario node; the independent reader uses `tws.READER_CLIENT_ID`
 DATA_CLIENT_ID = 948
@@ -51,8 +50,6 @@ class Step:
     check: Callable
     act: Callable | None = None
     seconds: float = 8
-    # What a person does after the act; the step goes on once they press Enter
-    prompt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -75,8 +72,6 @@ class Phase:
     lookback_mins: int | None = None
     # Where in the node's startup a `relay.Aim` acts
     aim: object = None
-    # Further arguments of the execution client's config, as (name, value)
-    options: tuple = ()
     warnings: bool = False
     # Whether the node's risk engine passes orders, which MES market orders need: without market
     # data it has no price to check them against
@@ -102,8 +97,6 @@ class Scenario:
     needs: str
     phases: tuple = ()
     cases: tuple = ()
-    # What `--rehearse` runs: the prompts, without TWS or a node
-    rehearse: Callable | None = None
     # A scenario that only reads TWS has no node
     read: Callable | None = None
     # What runs before the first node starts, and after the last one stops
@@ -223,10 +216,6 @@ def run_case(case, node, logs):
 def run(name, arguments=()):
     entry = scenario(name)
     print(head(name, entry))
-    if REHEARSE in arguments:
-        entry.rehearse()
-        print(f"VERDICT: {VERDICTS[None]}")
-        return 0
     print(f"NautilusTrader checkout head {checkout_head()}, with the extension last built there")
     results = []
     if entry.read:
@@ -261,11 +250,7 @@ def main(argv):
     if not argv or argv[0] not in SCENARIOS:
         raise SystemExit(f"Usage: runner.py SCENARIO [CASE...], one of {', '.join(SCENARIOS)}")
     name, arguments = argv[0], argv[1:]
-    if REHEARSE in arguments:
-        # A rehearsal connects nowhere and needs no account
-        if arguments != [REHEARSE] or not scenario(name).rehearse:
-            raise SystemExit(f"{name} has no rehearsal")
-    elif os.environ.get(MASKED) != "1":
+    if os.environ.get(MASKED) != "1":
         return run_masked(argv)
     return run(name, arguments)
 

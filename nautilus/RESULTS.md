@@ -20,7 +20,7 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
 | `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | NOT OBSERVED | 2026-12-29 |
 | `fill_during_start`           | A fill that arrives between two of the node's startup reads         | CONFIRMED    | 2026-12-30 |
 | `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | CONFIRMED    | 2026-12-30 |
-| `held_order`                  | An order that TWS holds behind an order precaution                  | NOT RUN      | 2026-12-29 |
+| `held_order`                  | An order that TWS holds behind an order precaution                  | CONFIRMED    | 2026-12-30 |
 | `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-30 |
 
 - **`finished_while_disconnected`**: the node cancels with `cancel_all_orders`, which sends the
@@ -99,8 +99,8 @@ Three runs of `combo_fill_while_down`, with a persisted cache, give the same ver
   `Failed to add external order to cache` for orders that the cache already holds.
 - **Not observed**: another client's live fill, which rust-ibapi 6.3.0 passes to no subscription,
   and a position reply that lags an execution, which the relay cannot force.
-- **`held_order`**: only the rehearsal ran. A real run needs a person at TWS and an adapter with the
-  option that keeps a held order.
+- **`held_order`**: TWS answered error 354 and held the order. The adapter canceled it and rejected it
+  with TWS's text, and no order stayed open. Error 383, of a size limit, was not run.
 
 ## Outage probes
 

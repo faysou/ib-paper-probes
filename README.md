@@ -100,7 +100,7 @@ cargo run -- run orders_api_hold
 ```
 
 The first run goes through the prompts and places no order. The NautilusTrader scenario
-[`held_order`](nautilus/README.md#held-order) needs a person too, and rehearses the same way. The
+[`held_order`](nautilus/README.md#held-order) needs a TWS setting changed before and after it. The
 outage probes that cut the network or restart TWS ask for their own confirmation; see
 [outage probes](nautilus/outage/README.md).
 
@@ -112,7 +112,7 @@ Use these probes to check an adapter change, a new TWS version, or a new rust-ib
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Adapter: orders or brackets        | `order_life`, the four `bracket_*` scenarios, `restart_recovery`, the two `shared_reference*` scenarios              |
 | Adapter: startup reconciliation    | `fill_during_start`, `combo_fill_while_down`, `restart_recovery`, the two `shared_reference*` scenarios              |
-| Adapter: held orders               | `held_order`, which needs a person                                                                                   |
+| Adapter: held orders               | `held_order`, after a TWS setting                                                                                    |
 | Adapter: account or portfolio      | `account_equity`, then `order_life`                                                                                  |
 | Adapter: market or historical data | `bars_history`, then `outage-dry`                                                                                    |
 | Adapter: connection or recovery    | `finished_while_disconnected`, `outage-dry`, `outage-short`, and `outage-restart-short`                              |
