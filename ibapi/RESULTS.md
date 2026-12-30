@@ -3,37 +3,38 @@
 Verdicts of runs against paper TWS. The TWS column gives the build and, in brackets, the server
 version from the handshake. A verdict describes one run; see [how to read one](README.md#read-a-verdict).
 
-| Probe                             | Question                                               | Verdict     | Date       | TWS         | Library     |
-| --------------------------------- | ------------------------------------------------------ | ----------- | ---------- | ----------- | ----------- |
-| `account_updates_second_request`  | What does a second account-updates subscription get?   | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `positions_cancel_and_outage`     | Does cancelPositions stop the reply it cancels?        | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_held`                     | What does TWS do with a held order?                    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_held_linked`              | How do held parents and a refused bracket stop act?    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_cancel_refusals`          | Which code answers a cancel of a finished order?       | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_cancel_refusals --filled` | The same for a filled order                            | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_cancel_refusals --timing` | Until when does a cancelled order draw 10148?          | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `... --timing-filled`             | The same for a filled order                            | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_listings`                 | What do the order lists show after a cancel?           | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_modify_refused --lse`     | Is an order still working after a refused modify?      | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_executions_days`          | Does TWS end the executions reply for 0 to 7 days?     | `REFUTED`   | 2026-12-30 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_executions_time_filter`   | What does the executions time filter cut off?          | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_whatif`                   | What does a what-if order return, and is it an order?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_cancel_fill_race`         | What does a cancel that races a fill draw?             | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_combo_fills`              | How are the fills of a futures spread reported?        | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `positions_during_fill`           | Do positions count exactly the listed executions?      | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `contracts_price_units`           | Are the price increments of a pence stock in pounds?   | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `market_data_historical_ticks`    | What do historical tick requests return?               | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `market_data_one_second_bars`     | Does a long range of one-second bars come back whole?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `market_data_bar_ends_tick_limit` | How do bar ends and a refused tick request behave?     | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `farm_hmds_inactive`              | Does an idle HMDS farm report 2107?                    | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_api_hold`                 | Does TWS hold an API order until a window is answered? | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_master_client`            | Which clients receive another client's live execution? | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `link_short_cut`                  | Does a very short cut bring a 1102 with no 1100?       | Not run     | -          | -           | -           |
-| `link_long_outage`                | Does a long outage end in 1102 or 1101?                | Not run     | -          | -           | -           |
-| `link_session_during_outage`      | What does a client that connects in an outage receive? | Not run     | -          | -           | -           |
-| `orders_pending_1104`             | What becomes of orders sent while the link is lost?    | Not run     | -          | -           | -           |
-| `orders_listing_held_reply`       | When are lists requested in an outage answered?        | Not run     | -          | -           | -           |
-| `connect_restart_refusal`         | How does TWS refuse connections across a restart?      | Not run     | -          | -           | -           |
+| Probe                             | Question                                               | Verdict        | Date       | TWS         | Library     |
+| --------------------------------- | ------------------------------------------------------ | -------------- | ---------- | ----------- | ----------- |
+| `account_updates_second_request`  | What does a second account-updates subscription get?   | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `positions_cancel_and_outage`     | Does cancelPositions stop the reply it cancels?        | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_held`                     | What does TWS do with a held order?                    | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_held_linked`              | How do held parents and a refused bracket stop act?    | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_refusals`          | Which code answers a cancel of a finished order?       | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_refusals --filled` | The same for a filled order                            | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_refusals --timing` | Until when does a cancelled order draw 10148?          | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `... --timing-filled`             | The same for a filled order                            | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_listings`                 | What do the order lists show after a cancel?           | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_modify_refused --lse`     | Is an order still working after a refused modify?      | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_executions_days`          | Does TWS end the executions reply for 0 to 7 days?     | `REFUTED`      | 2026-12-30 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_executions_time_filter`   | What does the executions time filter cut off?          | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_whatif`                   | What does a what-if order return, and is it an order?  | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_cancel_fill_race`         | What does a cancel that races a fill draw?             | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_combo_fills`              | How are the fills of a futures spread reported?        | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `positions_during_fill`           | Do positions count exactly the listed executions?      | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `contracts_price_units`           | Are the price increments of a pence stock in pounds?   | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `market_data_historical_ticks`    | What do historical tick requests return?               | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `market_data_one_second_bars`     | Does a long range of one-second bars come back whole?  | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `market_data_bar_ends_tick_limit` | How do bar ends and a refused tick request behave?     | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `market_data_fractional_trades`   | Do `Last` and `AllLast` carry fractional sizes?        | `NOT OBSERVED` | 2026-12-30 | 10.54 (228) | ibapi 6.3.0 |
+| `farm_hmds_inactive`              | Does an idle HMDS farm report 2107?                    | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_api_hold`                 | Does TWS hold an API order until a window is answered? | `REFUTED`      | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_master_client`            | Which clients receive another client's live execution? | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `link_short_cut`                  | Does a very short cut bring a 1102 with no 1100?       | Not run        | -          | -           | -           |
+| `link_long_outage`                | Does a long outage end in 1102 or 1101?                | Not run        | -          | -           | -           |
+| `link_session_during_outage`      | What does a client that connects in an outage receive? | Not run        | -          | -           | -           |
+| `orders_pending_1104`             | What becomes of orders sent while the link is lost?    | Not run        | -          | -           | -           |
+| `orders_listing_held_reply`       | When are lists requested in an outage answered?        | Not run        | -          | -           | -           |
+| `connect_restart_refusal`         | How does TWS refuse connections across a restart?      | Not run        | -          | -           | -           |
 
 The code of a cancel of a finished order:
 
@@ -94,6 +95,10 @@ Two runs on 2026-12-30, at 00:05 and 00:06 UTC, in the same TWS session as the e
   help either.
 - **Start time**: every request with a start time drew error 322, also as the first request of a
   connection. The one exception is the first request after the restart, which got no reply.
+
+Fractional trade sizes (`market_data_fractional_trades`), AAPL and SPY on 2026-12-30: TWS refused both
+streams with 10189, because the account has no US stock market data subscription for the API. The question
+is open.
 
 Bars at a request's end, and the tick-by-tick limit (`market_data_bar_ends_tick_limit`), AAPL trades
 and EUR.USD midpoints on Tuesday 2026-12-15, two runs on 2026-12-29:

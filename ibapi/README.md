@@ -45,7 +45,7 @@ when a safety check refused it, and 4 when an order stayed open.
 - The port must be 7497 or 4002. The live ports 7496 and 4001, and any other port, are refused.
 - Every connection checks that TWS manages exactly one account, the one in `TWS_ACCOUNT`, and stops
   before any order otherwise.
-- Client ids are in `[898, 931]`.
+- Client ids are in `[898, 932]`.
 - The account code is masked as `DU***` in all output, as are the `submitter` user name and the
   frames that library warnings quote.
 - The program refuses to run when `IBAPI_RECORDING_DIR` or `IBAPI_RAW_CAPTURE_DIR` is set, because
@@ -89,6 +89,7 @@ printed evidence shows what TWS sent.
 | `market_data_historical_ticks`    | TWS         | What do historical tick requests return?                            |
 | `market_data_one_second_bars`     | TWS         | Does a long range of one-second bars come back whole?               |
 | `market_data_bar_ends_tick_limit` | FX open     | How do bar ends and a refused tick-by-tick request behave?          |
+| `market_data_fractional_trades`   | US open     | Do `Last` and `AllLast` trades carry fractional sizes?              |
 | `farm_hmds_inactive`              | TWS, 40 min | Does an idle or restored HMDS farm report 2107?                     |
 | `link_short_cut`                  | Network cut | Does a very short cut bring a 1102 with no 1100?                    |
 | `link_long_outage`                | Network cut | Does a long outage end in 1102 or 1101, and do streams resume?      |
@@ -110,6 +111,8 @@ Notes:
   longer and longer delays after the order ended, to find when 10148 turns into 10147.
 - A probe that lacks a market data permission reports the claim as `NOT OBSERVED`.
 - `market_data_bar_ends_tick_limit --day <yyyy-mm-dd>` asks about another finished Tuesday.
+- `market_data_fractional_trades` needs a US stock market data subscription for the API. Without one,
+  TWS refuses both streams with 10189.
 - Non-US stocks are routed through SMART, since TWS can refuse a directly routed order with 10311.
 - `orders_master_client` needs a Master API client ID, under Global Configuration > API > Settings.
   It listens with that ID and with client 930, and places its orders as client 928.

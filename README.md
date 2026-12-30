@@ -67,6 +67,7 @@ The parts have their own guides and results:
 | `positions_during_fill`           | CME open        | Positions compared with executions during fills         |
 | `market_data_one_second_bars`     | TWS             | A long range of one-second bars                         |
 | `market_data_bar_ends_tick_limit` | FX open         | Bars at a request's end, and a refused tick request     |
+| `market_data_fractional_trades`   | US stocks open  | Fractional trade sizes in `Last` and `AllLast`          |
 | `farm_hmds_inactive`              | TWS             | When the historical data farm reports inactive          |
 | `link_short_cut`                  | network cut     | A cut shorter than TWS's loss detection                 |
 | `link_long_outage`                | network cut     | 1101 or 1102 after a long outage, and open streams      |
