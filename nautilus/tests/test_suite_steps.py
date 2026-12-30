@@ -93,6 +93,7 @@ mode={mode}
 fill_during_cut={fill}
 start_observer() {{ printf 'start %s\\n' "$*"; }}
 countdown() {{ printf 'countdown %s\\n' "$1"; }}
+wait_resting_accepted() {{ grep -q ' ORDER resting Accepted ' "$phase_dir/observer.log"; }}
 restart_fill() {{ echo fill; }}
 phase_result() {{ return {result}; }}
 name_hold() {{ :; }}

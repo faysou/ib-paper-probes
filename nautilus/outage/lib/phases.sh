@@ -12,9 +12,7 @@ run_dry() {
     if (( rehearsal )); then
         # A failure shows in the phase result and the rehearsal verdict.
         # A marketable order must not join a hold, so the resting order goes first
-        countdown 20 "Fill rehearsal" &&
-            grep -q ' ORDER resting Accepted ' "$phase_dir/observer.log" &&
-            restart_fill || :
+        countdown 20 "Fill rehearsal" && wait_resting_accepted && restart_fill || :
     fi
     if ! phase_result; then
         failure="Preflight failed. ${failure:-See dry/observer.log}"

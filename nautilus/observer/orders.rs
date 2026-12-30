@@ -68,24 +68,15 @@ impl Observer {
         price: Price,
         tif: TimeInForce,
     ) -> anyhow::Result<Option<ClientOrderId>> {
-        let order = self.order_factory().limit(
-            instrument,
-            side,
-            qty,
-            price,
-            Some(tif),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        );
+        let order = self
+            .order_factory()
+            .limit()
+            .instrument_id(instrument)
+            .order_side(side)
+            .quantity(qty)
+            .price(price)
+            .time_in_force(tif)
+            .call();
         let id = order.client_order_id();
         EVIDENCE
             .lock()

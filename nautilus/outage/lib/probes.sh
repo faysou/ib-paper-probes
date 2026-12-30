@@ -144,6 +144,19 @@ wait_fill_settled() {
     done
 }
 
+# A node start can wait for TWS replies that never end
+wait_resting_accepted() {
+    local deadline=$((SECONDS + 60))
+    until grep -q ' ORDER resting Accepted ' "$phase_dir/observer.log"; do
+        observer_alive || return 1
+        if (( SECONDS >= deadline )); then
+            echo "The first paper order was not accepted in time. Skipping the fill rehearsal."
+            return 1
+        fi
+        sleep 1
+    done
+}
+
 # The phase goes ahead whether or not the fill and its offset succeed
 restart_fill() {
     mark FILL_ARM
