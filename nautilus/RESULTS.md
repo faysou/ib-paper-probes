@@ -7,21 +7,21 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
 
 | Scenario                      | Question                                                            | Verdict      | Date       |
 | ----------------------------- | ------------------------------------------------------------------- | ------------ | ---------- |
-| `order_life`                  | Accept, modify, cancel, and fill reach node and TWS                 | CONFIRMED    | 2026-12-29 |
-| `bracket_accepted`            | A good bracket stays linked, with and without an entry fill         | CONFIRMED    | 2026-12-29 |
-| `bracket_refused`             | A refused stop or take profit ends the whole bracket                | CONFIRMED    | 2026-12-29 |
+| `order_life`                  | Accept, modify, cancel, and fill reach node and TWS                 | CONFIRMED    | 2026-12-30 |
+| `bracket_accepted`            | A good bracket stays linked, with and without an entry fill         | CONFIRMED    | 2026-12-30 |
+| `bracket_refused`             | A refused stop or take profit ends the whole bracket                | CONFIRMED    | 2026-12-30 |
 | `bracket_entry_filled`        | A refused stop when the entry fills before the cancel               | CONFIRMED    | 2026-12-29 |
-| `bracket_strategy_cancel`     | A strategy cancel that races its own submit                         | CONFIRMED    | 2026-12-29 |
-| `account_equity`              | Cash per currency and equity match TWS                              | CONFIRMED    | 2026-12-29 |
+| `bracket_strategy_cancel`     | A strategy cancel that races its own submit                         | CONFIRMED    | 2026-12-30 |
+| `account_equity`              | Cash per currency and equity match TWS                              | CONFIRMED    | 2026-12-30 |
 | `bars_history`                | Live one-minute bars equal the history download                     | CONFIRMED    | 2026-12-29 |
-| `restart_recovery`            | A restarted node takes back its working order                       | CONFIRMED    | 2026-12-29 |
-| `finished_while_disconnected` | An order that ends while the node is disconnected, then cancelled   | CONFIRMED    | 2026-12-29 |
-| `shared_reference`            | A node start meets two orders of another client with one `orderRef` | CONFIRMED    | 2026-12-29 |
+| `restart_recovery`            | A restarted node takes back its working order                       | CONFIRMED    | 2026-12-30 |
+| `finished_while_disconnected` | An order that ends while the node is disconnected, then cancelled   | CONFIRMED    | 2026-12-30 |
+| `shared_reference`            | A node start meets two orders of another client with one `orderRef` | CONFIRMED    | 2026-12-30 |
 | `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | NOT OBSERVED | 2026-12-29 |
-| `fill_during_start`           | A fill that arrives between two of the node's startup reads         | REFUTED      | 2026-12-29 |
-| `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | REFUTED      | 2026-12-29 |
+| `fill_during_start`           | A fill that arrives between two of the node's startup reads         | CONFIRMED    | 2026-12-30 |
+| `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | CONFIRMED    | 2026-12-30 |
 | `held_order`                  | An order that TWS holds behind an order precaution                  | NOT RUN      | 2026-12-29 |
-| `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-29 |
+| `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-30 |
 
 - **`finished_while_disconnected`**: the node cancels with `cancel_all_orders`, which sends the
   order ID. `cancel_order` of an order that had finished was denied by the adapter
@@ -36,6 +36,26 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
   `orders_master_client` in the [library results](../ibapi/RESULTS.md).
 
 ## Fills during a start and while the node is down
+
+The adapter counts these fills once since 2026-12-30. The runs with those changes:
+
+| Scenario and case                              | Verdict   | Node after the start                                      |
+| ---------------------------------------------- | --------- | --------------------------------------------------------- |
+| `fill_during_start`, all nine cases            | CONFIRMED | Position, order quantity, and trade IDs match TWS         |
+| `combo_fill_while_down` `filled_while_down`    | CONFIRMED | Real leg fills of the strategy, with commission           |
+| `combo_fill_while_down` `live_leg_then_down`   | CONFIRMED | The same, beside the live fills                           |
+| `combo_fill_while_down` `leg_after_round_trip` | CONFIRMED | Same positions, entry price, and realized PnL as before   |
+
+- **`node_after_positions`** stopped once, when TWS lost its link to IB for some seconds and the two
+  orders got no answer. It passed when repeated.
+- **`leg_after_round_trip`** found a fault in an earlier build of these changes. Its second start
+  applied fills of closed trades again and was refused: `position recovery did not restore the
+  reported average entry price`. A restarted node can still add orders and fills of another client
+  to its cache as history, without a change to the position.
+- **`eurusd_lookback`** has a lookback of one hour, so it needs a start more than an hour after
+  midnight UTC. A lookback that reaches an earlier day failed while TWS did not list those days.
+
+### Without the adapter changes
 
 These runs used an adapter build without the changes for fills during a start, for combo leg fills
 made while the node is down, and for held orders.
@@ -70,7 +90,10 @@ Three runs of `combo_fill_while_down`, with a persisted cache, give the same ver
   and the node does not start. The probe `orders_executions_days` shows it without the adapter: TWS
   sent the executions of the current day and no end for any request of 1 to 7 days, and ended a
   request without days in 10 ms. A request with a start time drew error 322 at once. In the morning of the same day a 7-day request had ended and
-  returned the executions of the day before. The cause in TWS is unknown.
+  returned the executions of the day before. In a new TWS session on 2026-12-30, requests of 2 to 5
+  days ended in under a second. The first ones of 6 and 7 days did not end, and a minute later none
+  of 2 to 7 days did. Whether the longer request causes that is not known yet. The current day of a
+  request starts at midnight UTC.
 - **Cached external orders**: a restarted node with a persisted cache logs
   `Failed to add external order to cache` for orders that the cache already holds.
 - **Not observed**: another client's live fill, which rust-ibapi 6.3.0 passes to no subscription,

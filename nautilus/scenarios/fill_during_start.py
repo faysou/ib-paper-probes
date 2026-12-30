@@ -355,11 +355,11 @@ def eurusd_lookback(number):
     )
     start = futures.node_phase(
         number,
-        (start_step(f"{where}, on a currency pair with a lookback of a day", judge_eurusd),),
+        (start_step(f"{where}, on a currency pair with a lookback of an hour", judge_eurusd),),
         instruments,
         aim=Aim(eurusd_released_by_time, **aim),
         before=before,
-        lookback_mins=1440,
+        lookback_mins=60,
     )
     return Case("eurusd_lookback", (earlier, start), before=begin_fx, after=trade_back)
 

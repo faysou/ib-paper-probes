@@ -15,7 +15,7 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `... --timing-filled`             | The same for a filled order                            | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_listings`                 | What do the order lists show after a cancel?           | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_modify_refused --lse`     | Is an order still working after a refused modify?      | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_executions_days`          | Does TWS end the executions reply for 0 to 7 days?     | `REFUTED`   | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_executions_days`          | Does TWS end the executions reply for 0 to 7 days?     | `REFUTED`   | 2026-12-30 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_executions_time_filter`   | What does the executions time filter cut off?          | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_whatif`                   | What does a what-if order return, and is it an order?  | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_cancel_fill_race`         | What does a cancel that races a fill draw?             | `CONFIRMED` | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
@@ -72,8 +72,23 @@ executions that day:
 - Each of `last_n_days` 1 to 7 returned the same 316, none of an earlier day, and no end within 30 s. A
   request without days right after was answered as usual.
 - `last_n_days` 2 with a start time drew error 322, "Error processing request."
-- That morning, in an earlier TWS session, a 7-day request ended and held executions of 2026-12-28. Whether
-  a TWS restart brings that back, and what caused it, is not settled.
+- That morning, in an earlier TWS session, a 7-day request ended and held executions of 2026-12-28. The
+  cause is not settled.
+
+The first run in a new TWS session, on 2026-12-30 at 00:05 UTC:
+
+| `last_n_days` | First run                     | One minute later              |
+| ------------- | ----------------------------- | ----------------------------- |
+| 0 and 1       | 0 executions, end             | 0 executions, end             |
+| 2             | 405 executions, end in 0.8 s  | 405 executions, no end        |
+| 3 to 5        | 436 executions, end in 0.2 s  | 405 executions, no end        |
+| 6 and 7       | 405 executions, no end        | 405 executions, no end        |
+
+- **Day**: a day starts at midnight UTC. At 23:06 UTC, 0 days returned all executions of the UTC day.
+- **Unanswered requests**: whether the request for 6 days stops the later ones is not known yet. The
+  probe now asks again, after its first request without an end, for the days TWS answered before it.
+- **Start time**: every request with a start time drew error 322, all after a request without an end.
+  The probe now sends them first.
 
 Bars at a request's end, and the tick-by-tick limit (`market_data_bar_ends_tick_limit`), AAPL trades
 and EUR.USD midpoints on Tuesday 2026-12-15, two runs on 2026-12-29:

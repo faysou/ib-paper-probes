@@ -17,6 +17,8 @@ QUARTERS = {3: "H", 6: "M", 9: "U", 12: "Z"}
 # How long TWS keeps an order that a run leaves for later, on top of the node's startup time: long
 # enough for that run to stop
 RELEASED_AFTER = 40
+# Orders placed at most to bring one MES month back to its starting position
+RESTORE_ATTEMPTS = 5
 # Positions of the MES months when the scenario started
 STARTED = {}
 
@@ -70,11 +72,21 @@ def remember_start():
 def restore_start():
     """Trades each MES month back to its starting position, as the other client."""
     for month, symbol in (("near", NEAR), ("far", FAR)):
-        excess = position(symbol) - STARTED[symbol]
-        if excess:
-            other_client.place_mes("sell" if excess > 0 else "buy", month, int(abs(excess)))
+        # The far month is thin outside US hours, so a market order can fill in parts
+        for _ in range(RESTORE_ATTEMPTS):
+            excess = position(symbol) - STARTED[symbol]
+            if not excess:
+                break
+            try:
+                side = "sell" if excess > 0 else "buy"
+                other_client.place_mes(side, month, int(abs(excess)))
+            except RuntimeError as e:
+                print(f"{symbol}: {e}; canceling what is left of it", flush=True)
+                other_client.cancel_all()
     left = {symbol: position(symbol) for symbol in (NEAR, FAR)}
-    print(f"MES positions restored: {left}", flush=True)
+    print(f"MES positions at the end: {left}", flush=True)
+    if left != STARTED:
+        raise RuntimeError(f"The MES positions are not those of the start: {STARTED}")
 
 
 def wait_for_executions(symbol, known, count=1, seconds=60):

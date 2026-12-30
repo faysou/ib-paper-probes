@@ -6,6 +6,7 @@ its cache, so a restarted node knows the order.
 
 import futures
 import orders
+import other_client
 from fills import compare, execution_of, node_fills, node_position
 from runner import Case, Phase, Scenario, Step
 
@@ -72,6 +73,12 @@ def spread_orders(s):
     ]
 
 
+def realized(s, symbol):
+    return sorted(
+        (str(p.id), str(p.realized_pnl)) for p in s.cache.positions(instrument_id=leg(s, symbol))
+    )
+
+
 def snapshot(s):
     """What a restart must not change: every leg fill and position, and the spread orders."""
     return {
@@ -84,6 +91,7 @@ def snapshot(s):
             for symbol in LEGS
         },
         **{f"{symbol} positions": leg_positions(s, symbol) for symbol in LEGS},
+        **{f"{symbol} realized": realized(s, symbol) for symbol in LEGS},
     }
 
 
@@ -176,6 +184,72 @@ def begin(count):
     return before
 
 
+def close_and_sell_far():
+    """Closes both legs of the combo, then leaves the account short one far month."""
+    futures.restore_start()
+    other_client.place_mes("sell", "far")
+
+
+def holds_far(s):
+    """Whether a node that saw none of these trades holds what TWS holds."""
+    correct, rows = True, []
+    for symbol in LEGS:
+        held, expected = node_position(s.cache, leg(s, symbol)), futures.position(symbol)
+        correct &= held == expected
+        rows.append(f"{symbol}: node position={held:g} TWS position={expected:g}")
+        rows.append(f"  node positions (strategy, quantity, entry): {leg_positions(s, symbol)}")
+    CASE["snapshot"] = snapshot(s)
+    combos = len(spread_orders(s))
+    rows.append(f"cached spread orders: {combos}")
+    if not combos:
+        rows.append("not aimed: a restart looks for missed leg fills only with a cached spread")
+        return None, "\n    ".join(rows)
+    return correct, "\n    ".join(rows)
+
+
+def positions_unchanged(s):
+    """Whether the leg positions, with entry price and realized PnL, survived the restart.
+
+    The node may add orders and fills of the other client to its cache as history.
+    """
+    now = snapshot(s)
+    changed = [
+        f"{key}: {CASE['snapshot'][key]} became {value}"
+        for key, value in now.items()
+        if key.endswith(("positions", "realized")) and value != CASE["snapshot"][key]
+    ]
+    rows = changed or [f"{key}: {now[key]}" for key in now if key.endswith("realized")]
+    return not changed, "\n    ".join(rows)
+
+
+def leg_after_round_trip(name, number, trader_before) -> Case:
+    """A leg position opened after a round trip that no start of the node saw."""
+    buy = Step(
+        "buy 1 MES calendar spread at market, on a cache of its own",
+        "filled, and each leg holds its fill while the node runs",
+        applied_live,
+        buy_live,
+    )
+    start = Step(
+        "start a node on an empty cache, after another client closed the legs and sold a far month",
+        "the node holds TWS's positions, and the cache holds the spread order",
+        holds_far,
+        seconds=5,
+    )
+    again = Step(
+        "start it a second time",
+        "the positions, their entry price, and their realized PnL are the same",
+        positions_unchanged,
+        seconds=5,
+    )
+    phases = (
+        futures.node_phase(trader_before, (buy,), INSTRUMENTS),
+        futures.node_phase(number, (start,), INSTRUMENTS, before=close_and_sell_far),
+        futures.node_phase(number, (again,), INSTRUMENTS),
+    )
+    return Case(name, phases, before=begin(1), after=futures.clean_up)
+
+
 def case(name, number, count, first_steps) -> Case:
     earlier: Phase = futures.node_phase(number, first_steps, INSTRUMENTS)
     return Case(name, (earlier, *restarts(number)), before=begin(count), after=futures.clean_up)
@@ -185,7 +259,7 @@ SCENARIO = Scenario(
     question="Does a restarted node hold the real leg fills of a combo order that filled while it was down?",
     expected="each leg holds TWS's executions with price and commission, for the strategy, and a second restart changes nothing",
     places="MES calendar spreads of one contract a leg, at most two, traded back leg by leg",
-    duration="about 6 minutes",
+    duration="about 10 minutes",
     needs="CME open, Docker for the cache database, and Rust to trade back",
     before=futures.start_up,
     after=futures.shut_down,
@@ -205,5 +279,6 @@ SCENARIO = Scenario(
                 leave_resting(),
             ),
         ),
+        leg_after_round_trip("leg_after_round_trip", 13, 14),
     ),
 )
