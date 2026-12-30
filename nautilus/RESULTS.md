@@ -182,4 +182,13 @@ restart and the cuts of 2 and 6 minutes:
   seconds, 5 minutes after the 6-minute cut ended, so the node stopped at startup. Half an hour later
   TWS answered the same request in 0.2 seconds.
 
+A second `long20` run on 2026-12-30, with the corrected observer, has no result after the restore. TWS
+made its daily restart 3 minutes into the cut, at the time set in TWS. When the network came back, TWS
+logged in again and crashed 2 seconds later in macOS display code, so its API port stayed closed. Until
+the end the adapter tried to reconnect, denied each new cancel because it was not connected, and kept
+the two orders sent during the cut `SUBMITTED`. The `FAIL` rows of that run, for quotes and bars after
+the restore, come from the closed port.
+
+- **Before a cut**: check that the daily restart time in TWS falls outside the run.
+
 The `long20` and `listings` modes have no result for this adapter version.
