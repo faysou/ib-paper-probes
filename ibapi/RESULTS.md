@@ -25,6 +25,7 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `market_data_historical_ticks`    | What do historical tick requests return?               | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_one_second_bars`     | Does a long range of one-second bars come back whole?  | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_bar_ends_tick_limit` | How do bar ends and a refused tick request behave?     | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
+| `market_data_open_bar_joined`     | Does a bar joined while open miss its start?           | `CONFIRMED`    | 2026-12-31 | 10.54 (228) | ibapi 6.3.0 |
 | `market_data_fractional_trades`   | Do `Last` and `AllLast` carry fractional sizes?        | `NOT OBSERVED` | 2026-12-30 | 10.54 (228) | ibapi 6.3.0 |
 | `farm_hmds_inactive`              | Does an idle HMDS farm report 2107?                    | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_api_hold`                 | Does TWS hold an API order until a window is answered? | `REFUTED`      | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
@@ -108,6 +109,16 @@ and EUR.USD midpoints on Tuesday 2026-12-15, two runs on 2026-12-29:
 - A weekly bar whose request ends on that Tuesday, at 17:30 or 22:00 UTC, is dated 2026-12-15 and
   holds the whole day. Ending Friday, it is dated 2026-12-18.
 - A sixth tick-by-tick instrument drew 10190. A cancel of that request drew 300 "Can't find EId".
+
+Bars joined while open (`market_data_open_bar_joined`), EUR.USD one-minute midpoints, two runs of 14 minutes
+in all on 2026-12-31:
+
+- **8 s after the start**: the first batch left the open bar out each time. TWS then built it without the
+  seconds before the request: the open, high, or low differed from the download in 11 of 14 bars.
+- **23 and 38 s after the start**: the batch held the open bar, and the updates kept its high and low.
+  4 of 28 bars still missed a high or low.
+- **Every joined bar** had the close of the download, and all 14 bars of a request opened before them equal
+  the download.
 
 Positions during fills (`positions_during_fill`): two runs of 20 MES market orders, with executions,
 positions, and executions again requested about every 0.1 s. In 1,309 passes the two execution lists were

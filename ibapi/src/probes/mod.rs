@@ -50,6 +50,7 @@ registry!(
     market_data_historical_ticks,
     market_data_one_second_bars,
     market_data_bar_ends_tick_limit,
+    market_data_open_bar_joined,
     market_data_fractional_trades,
     farm_hmds_inactive,
     link_short_cut,

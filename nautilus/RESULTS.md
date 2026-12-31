@@ -206,6 +206,36 @@ of 2 minutes:
 - **Acceptance timing and shutdown cancels**: `INCONCLUSIVE`, because of the held order alone.
 - **Historical ticks across cut**: `NOT OBSERVED`. The reply ended one second before the cut.
 
+The `restart-short` run with `FILL_DURING_CUT=1` on 2026-12-31, with the adapter of
+[#6087](https://github.com/nautechsystems/nautilus_trader/pull/6087) at that date:
+
+| Check                              | Restart      | 2-minute cut |
+| ---------------------------------- | ------------ | ------------ |
+| Quotes after restore               | PASS         | PASS         |
+| 5-second bars after cut            | NOT OBSERVED | PASS         |
+| Minute bars after outage           | PASS         | FAIL         |
+| Keep-up-to-date bars               | NOT OBSERVED | NOT OBSERVED |
+| Cancel after 10182                 | NOT OBSERVED | NOT OBSERVED |
+| API socket restart                 | PASS         | NOT OBSERVED |
+| Orders across cut                  | NOT OBSERVED | PASS         |
+| Acceptance timing                  | PASS         | PASS         |
+| Shutdown cancels                   | PASS         | PASS         |
+| Historical ticks across cut        | NOT OBSERVED | PASS         |
+| Account summary across cut         | NOT OBSERVED | PASS         |
+| Fill commission sequence           | PASS         | PASS         |
+| Cash per currency                  | PASS         | PASS         |
+| Equity across restart              | PASS         |              |
+| Fills across restart               | PASS         |              |
+| Fill during cut                    |              | PASS         |
+| Order recovered after link restore |              | PASS         |
+| Cash and position after fills      | PASS         | PASS         |
+
+- **Minute bars after outage**: one of seven closes was published with a high of 1.05835, and the download
+  gave 1.05840. The adapter requested the bars again 6 seconds into that minute, after the high. TWS leaves
+  out what a bar did before such a request, as `market_data_open_bar_joined` shows in
+  [the rust-ibapi probes](../ibapi/RESULTS.md). The check can fail this way after any cut.
+- **Orders across cut**: the order sent 30 seconds after TWS lost its link was accepted after the restore.
+
 - **Before a cut**: check that the daily restart time in TWS falls outside the run.
 
 The `long20` and `listings` modes have no result for this adapter version.

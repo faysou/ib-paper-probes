@@ -89,6 +89,7 @@ printed evidence shows what TWS sent.
 | `market_data_historical_ticks`    | TWS         | What do historical tick requests return?                            |
 | `market_data_one_second_bars`     | TWS         | Does a long range of one-second bars come back whole?               |
 | `market_data_bar_ends_tick_limit` | FX open     | How do bar ends and a refused tick-by-tick request behave?          |
+| `market_data_open_bar_joined`     | FX open     | Does a request sent while a bar is open miss its start?             |
 | `market_data_fractional_trades`   | US open     | Do `Last` and `AllLast` trades carry fractional sizes?              |
 | `farm_hmds_inactive`              | TWS, 40 min | Does an idle or restored HMDS farm report 2107?                     |
 | `link_short_cut`                  | Network cut | Does a very short cut bring a 1102 with no 1100?                    |
