@@ -7,22 +7,22 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
 
 | Scenario                      | Question                                                            | Verdict      | Date       |
 | ----------------------------- | ------------------------------------------------------------------- | ------------ | ---------- |
-| `order_life`                  | Accept, modify, cancel, and fill reach node and TWS                 | CONFIRMED    | 2026-12-30 |
-| `bracket_accepted`            | A good bracket stays linked, with and without an entry fill         | CONFIRMED    | 2026-12-30 |
-| `bracket_refused`             | A refused stop or take profit ends the whole bracket                | CONFIRMED    | 2026-12-30 |
-| `bracket_entry_filled`        | A refused stop when the entry fills before the cancel               | CONFIRMED    | 2026-12-30 |
-| `bracket_strategy_cancel`     | A strategy cancel that races its own submit                         | CONFIRMED    | 2026-12-30 |
+| `order_life`                  | Accept, modify, cancel, and fill reach node and TWS                 | CONFIRMED    | 2026-12-31 |
+| `bracket_accepted`            | A good bracket stays linked, with and without an entry fill         | CONFIRMED    | 2026-12-31 |
+| `bracket_refused`             | A refused stop or take profit ends the whole bracket                | CONFIRMED    | 2026-12-31 |
+| `bracket_entry_filled`        | A refused stop when the entry fills before the cancel               | CONFIRMED    | 2026-12-31 |
+| `bracket_strategy_cancel`     | A strategy cancel that races its own submit                         | CONFIRMED    | 2026-12-31 |
 | `account_equity`              | Cash per currency and equity match TWS                              | CONFIRMED    | 2026-12-30 |
 | `bars_history`                | Live one-minute bars equal the history download                     | CONFIRMED    | 2026-12-29 |
-| `restart_recovery`            | A restarted node takes back its working order                       | CONFIRMED    | 2026-12-30 |
-| `finished_while_disconnected` | An order that ends while the node is disconnected, then cancelled   | CONFIRMED    | 2026-12-30 |
-| `shared_reference`            | A node start meets two orders of another client with one `orderRef` | CONFIRMED    | 2026-12-30 |
+| `restart_recovery`            | A restarted node takes back its working order                       | CONFIRMED    | 2026-12-31 |
+| `finished_while_disconnected` | An order that ends while the node is disconnected, then cancelled   | CONFIRMED    | 2026-12-31 |
+| `shared_reference`            | A node start meets two orders of another client with one `orderRef` | CONFIRMED    | 2026-12-31 |
 | `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | NOT OBSERVED | 2026-12-29 |
 | `fill_during_start`           | A fill that arrives between two of the node's startup reads         | CONFIRMED    | 2026-12-30 |
 | `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | CONFIRMED    | 2026-12-30 |
 | `held_order`                  | An order that TWS holds behind an order precaution                  | CONFIRMED    | 2026-12-30 |
-| `startup_chains`              | A node loads the chain of a contract configured by its ID           | CONFIRMED    | 2026-12-30 |
-| `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-30 |
+| `startup_chains`              | A node loads the chain of a contract configured by its ID           | CONFIRMED    | 2026-12-31 |
+| `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-31 |
 
 - **`finished_while_disconnected`**: the node cancels with `cancel_all_orders`, which sends the
   order ID. `cancel_order` of an order that had finished was denied by the adapter

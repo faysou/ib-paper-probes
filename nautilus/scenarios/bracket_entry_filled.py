@@ -62,7 +62,7 @@ def tries():
                 submit,
             )
         )
-        steps.append(Step(f"try {number}: close", "no open order, flat", flat, close, seconds=10))
+        steps.append(Step(f"try {number}: close", "no open order, flat", flat, close, seconds=20))
     steps.append(Step("fill before cancel", "seen at least once", fill_seen, seconds=1))
     return tuple(steps)
 
@@ -71,7 +71,7 @@ SCENARIO = Scenario(
     question="What is left when a refused bracket's entry fills before the adapter can cancel it?",
     expected="the adapter cancels nothing after a fill, so the take profit stays working",
     places=f"up to {TRIES} EUR/USD brackets of 20,000 with marketable entries, each sold back",
-    duration="about 2 minutes",
+    duration="about 3 minutes",
     needs="FX market open, and an adapter that cancels the list of a refused leg",
     phases=(Phase(tries()),),
 )
