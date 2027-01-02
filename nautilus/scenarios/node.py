@@ -170,8 +170,11 @@ def build(phase, port, logs):
         builder = builder.with_cache_config(CacheConfig()).with_cache_database_factory(database)
     if phase.bypass_risk:
         builder = builder.with_risk_engine_config(LiveRiskEngineConfig(bypass=True))
-    if phase.lookback_mins:
-        builder = builder.with_reconciliation_lookback_mins(phase.lookback_mins)
+    lookback = phase.lookback_mins
+    if callable(lookback):
+        lookback = lookback()
+    if lookback:
+        builder = builder.with_reconciliation_lookback_mins(lookback)
     return builder.build()
 
 

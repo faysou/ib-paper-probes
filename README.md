@@ -57,6 +57,7 @@ The parts have their own guides and results:
 | `orders_cancel_refusals`          | TWS             | The codes that refuse a cancel                          |
 | `orders_listings`                 | TWS             | Order lists after a cancel and when requests overlap    |
 | `orders_modify_refused`           | TWS             | An order after TWS refuses its modify                   |
+| `orders_executions_clients`       | TWS             | Whose executions and commissions a request returns      |
 | `orders_executions_days`          | TWS             | Whether TWS ends an executions reply for past days      |
 | `orders_executions_time_filter`   | TWS             | What the execution time filter cuts off                 |
 | `orders_whatif`                   | TWS             | What-if orders and their order IDs                      |

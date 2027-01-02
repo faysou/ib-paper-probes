@@ -19,7 +19,7 @@ const LIMIT: Duration = Duration::from_secs(30);
 pub const PROBE: Probe = Probe {
     name: "orders_executions_days",
     question: "Does TWS answer an executions request for every number of days, and the request after one it leaves unanswered?",
-    steps: &["request 2 days with a start time, then two such requests at once", "request the executions of the last 0 to 7 days, one request at a time", "after a request without an end, request the current day on the same connection", "request the days again that TWS answered before its first request without an end"],
+    steps: &["request 2 days with a start time, then two such requests at once", "request the executions of the last 0 to 7 days, one request at a time", "after a request without an end, request the current day on the same connection", "request the days again that TWS answered before its first request without an end", "request each number of days that TWS answered with executions again, with a start time at the first of those days"],
     expected: "an end marker for each request within a few seconds",
     places: NOTHING,
     duration: "10 seconds, or up to 7 minutes when TWS does not answer",
@@ -56,6 +56,7 @@ pub async fn run(run: Run, _args: Args) -> Outcome {
     const ANSWERS: &str = "TWS ends the reply to an executions request for 0 to 7 days";
     const AFTER: &str = "TWS answers the request that follows an unanswered one on the same connection";
     const AGAIN: &str = "TWS still answers a number of days it answered before its first request without an end";
+    const BOTH: &str = "TWS returns the same executions for a number of days when the request also has a start time";
     const TIMED: &str = "TWS ends the reply to a request with a start time, also for two at once";
     let client = tws::connect(&run, CLIENT).await?;
     let start = Some(OffsetDateTime::now_utc() - time::Duration::days(1));
@@ -72,12 +73,16 @@ pub async fn run(run: Run, _args: Args) -> Outcome {
     let mut unanswered = 0;
     let mut after = Vec::new();
     let mut answered = Vec::new();
+    let mut listed = Vec::new();
     for days in 0..=7 {
         match read(&run, &client, days, None).await {
             Ok(Reply { rows, end: Some(end) }) => {
                 // The current day is answered in any case, so it says nothing about the others
                 if days > 1 && unanswered == 0 {
                     answered.push(days);
+                }
+                if days > 1 && rows > 0 {
+                    listed.push((days, rows));
                 }
                 evidence.push(format!("last_n_days {days}: {rows} executions, end after {end:?}"));
             }
@@ -105,6 +110,15 @@ pub async fn run(run: Run, _args: Args) -> Outcome {
             });
         }
     }
+    // A day count includes the current day, so the first day starts one fewer midnights ago
+    let mut both = Vec::new();
+    for (days, expected) in listed {
+        let first = OffsetDateTime::now_utc().replace_time(time::Time::MIDNIGHT) - time::Duration::days(i64::from(days) - 1);
+        both.push(match read(&run, &client, days, Some(first)).await {
+            Ok(Reply { rows, end }) => (end.is_some() && rows == expected, format!("last_n_days {days} from {}: {rows} executions, end after {end:?}; {expected} without a start time", first.date())),
+            Err(e) => (false, format!("last_n_days {days} from {}: {e}; {expected} executions without a start time", first.date())),
+        });
+    }
     client.disconnect().await;
     let mut findings = vec![Finding::new(ANSWERS, Verdict::judge(unanswered == 0, unanswered > 0), evidence)];
     findings.push(if after.is_empty() {
@@ -118,6 +132,12 @@ pub async fn run(run: Run, _args: Args) -> Outcome {
     } else {
         let refused = again.iter().any(|(answered, _)| !answered);
         Finding::new(AGAIN, Verdict::judge(!refused, refused), again.into_iter().map(|(_, line)| line).collect())
+    });
+    findings.push(if both.is_empty() {
+        Finding::not_observed(BOTH, "no request of 2 or more days returned an execution and an end")
+    } else {
+        let refused = both.iter().any(|(same, _)| !same);
+        Finding::new(BOTH, Verdict::judge(!refused, refused), both.into_iter().map(|(_, line)| line).collect())
     });
     let refused = timed.iter().any(|(answered, _)| !answered);
     findings.push(Finding::new(TIMED, Verdict::judge(!refused, refused), timed.into_iter().map(|(_, line)| line).collect()));

@@ -15,7 +15,8 @@ version from the handshake. A verdict describes one run; see [how to read one](R
 | `... --timing-filled`             | The same for a filled order                            | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_listings`                 | What do the order lists show after a cancel?           | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_modify_refused --lse`     | Is an order still working after a refused modify?      | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
-| `orders_executions_days`          | Does TWS end the executions reply for 0 to 7 days?     | `REFUTED`      | 2026-12-30 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_executions_clients`       | Whose executions does an executions request return?    | `CONFIRMED`    | 2027-01-02 | 10.54 (228) | ibapi 6.3.0 |
+| `orders_executions_days`          | Does TWS end the executions reply for 0 to 7 days?     | `REFUTED`      | 2027-01-02 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_executions_time_filter`   | What does the executions time filter cut off?          | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_whatif`                   | What does a what-if order return, and is it an order?  | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
 | `orders_cancel_fill_race`         | What does a cancel that races a fill draw?             | `CONFIRMED`    | 2026-12-29 | 10.54 (228) | ibapi 6.3.0 |
@@ -67,6 +68,14 @@ An earlier form of `orders_api_hold` saw the size precaution on 2026-12-29. With
 of 1, TWS held an AAPL order (`ApiPending`, notice 383). The cancel drew `Cancelled`, 202 "Order was
 discarded", and 161, with a permanent ID: TWS drops such an order for good.
 
+Executions of other clients (`orders_executions_clients`), one run on 2027-01-02, for the last 7 days:
+
+- A client that was not the Master API client and had placed no order got all 644 executions, of 17
+  client IDs. The master client got the same.
+- All 615 executions of single instruments came with their commission report. The 29 of combos themselves had none.
+- TWS ended both replies, for 7 days, in about a second. A run 26 s later drew 208 executions and no end, for
+  7 and for 4 days, as described below for `orders_executions_days`.
+
 Executions of earlier days (`orders_executions_days`), two runs on the evening of 2026-12-29, with 316
 executions that day:
 
@@ -96,6 +105,13 @@ Two runs on 2026-12-30, at 00:05 and 00:06 UTC, in the same TWS session as the e
   help either.
 - **Start time**: every request with a start time drew error 322, also as the first request of a
   connection. The one exception is the first request after the restart, which got no reply.
+
+Two runs on 2027-01-02, a day without trades, at 07:24 and 07:27 UTC:
+
+- 3 days returned the 66 executions of 2026-12-31 and their end, with and without a start time. 0 to 2 days ended
+  with no execution.
+- 4 to 7 days returned 208 executions and no end. A NautilusTrader node that asked for 4 days with a start time got error 322.
+- So a start time alone does not cause error 322: TWS sent it for a number of days that gets no end without one.
 
 Fractional trade sizes (`market_data_fractional_trades`), AAPL and SPY on 2026-12-30: TWS refused both
 streams with 10189, because the account has no US stock market data subscription for the API. The question

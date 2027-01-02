@@ -62,19 +62,21 @@ one `VERDICT:` line. The exit status is 0 whatever the verdict.
 | `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | yes                      |
 | `fill_during_start`           | A fill that arrives between two of the node's startup reads         | yes                      |
 | `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | yes                      |
+| `new_instrument_fill`         | Fills of a contract the node never loaded arrive exactly once       | yes                      |
+| `history_at_start`            | A start and a restart book each past execution exactly once         | yes                      |
 | `held_order`                  | An order that TWS holds behind an order precaution (TWS setting)    | yes                      |
 | `startup_chains`              | A node loads the chain of a contract configured by its ID           | yes                      |
 | `leftovers`                   | No order is left open                                               | no                       |
 
 The scenarios above `fill_during_start` in the table need the FX market open, and trade EUR/USD,
-20,000, on `IDEALPRO`. `fill_during_start`, `combo_fill_while_down`, and `held_order` trade one or
-two MES contracts and need CME open; `fill_during_start` also needs FX. The scenarios use client IDs
-948 to 950.
+20,000, on `IDEALPRO`. `fill_during_start`, `combo_fill_while_down`, `new_instrument_fill`, and
+`held_order` trade one or two MES contracts and need CME open; `fill_during_start` also needs FX.
+`history_at_start` places nothing and needs no open market. The scenarios use client IDs 948 to 950.
 
-The two `shared_reference` scenarios, `fill_during_start`, and `combo_fill_while_down` also place
-orders as client 926, through [`ibprobe place`](../ibapi/README.md#commands), so they need Rust.
-They trade back what the run bought or sold. `finished_while_disconnected` connects the execution
-client through a relay on the local machine, which it mutes and cuts; the network stays up.
+The two `shared_reference` scenarios, `fill_during_start`, `combo_fill_while_down`, and
+`new_instrument_fill` also place orders as client 926, through
+[`ibprobe place`](../ibapi/README.md#commands), so they need Rust. They trade back what the run
+bought or sold. `finished_while_disconnected` connects the execution client through a relay on the local machine, which it mutes and cuts; the network stays up.
 
 Each scenario ends by canceling its orders and selling back its position, then checks the open
 orders with a connection that shares no code with the adapter. If the node leaves an order behind,
@@ -89,8 +91,9 @@ A scenario with cases runs each one on its own. Name cases to run only those:
 python3 run.py run fill_during_start node_after_positions other_after_positions
 ```
 
-`fill_during_start` and `combo_fill_while_down` keep the node's cache across its restarts in a Redis
-container that they start and remove, so they need Docker.
+`fill_during_start`, `combo_fill_while_down`, `new_instrument_fill`, and `history_at_start` keep
+the node's cache across its restarts in a Redis container that they start and remove, so they need
+Docker.
 
 ### Fills during a start
 
@@ -112,6 +115,26 @@ either side sends. Each step prints the reads it saw, with their times.
 
 The node's orders wait at TWS under a time condition that an earlier node run gave them. A case
 reads `NOT OBSERVED` when TWS had the fill before the aim.
+
+### Past executions
+
+`history_at_start` reads TWS once for the executions of all clients, their commission reports, the
+positions, and the orders it lists. It then starts a node on an empty cache that configures EUR/USD
+only, with a reconciliation lookback that covers those executions. It compares fills and positions,
+stops the node, starts it again on the same cache, and compares again. On a day with trades, run it
+after the other scenarios to check all their executions.
+
+It asks for the 6 days before today, and `HISTORY_DAYS` sets fewer, down to 0 for the current UTC
+day alone. TWS can leave a request for earlier days without an end: the scenario then checks the
+current day, and starts the node without a lookback. It reads `NOT OBSERVED`, and starts no node,
+when TWS lists no execution, and when TWS makes an execution during the run.
+
+The verdict is `REFUTED` for each execution that the node lacks, holds twice, or holds with another
+quantity, price, or commission, for each fill TWS does not list, for each position that differs, and
+for each fill, position, or realized PnL that the restart changes. A difference that the adapter's
+[Interactive Brokers guide](https://github.com/nautechsystems/nautilus_trader/blob/develop/docs/integrations/interactive_brokers.md)
+documents is listed with its sentence and does not refute. So are the fills that the engine makes
+up from a position or an order report.
 
 ### Startup chains
 

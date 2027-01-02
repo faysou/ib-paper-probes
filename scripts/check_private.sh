@@ -37,7 +37,7 @@ allowed='users\.noreply\.github\.com|uses: [^ ]+@[^ ]+|git@github\.com'
 
 found() {
     local text=$1 value
-    if printf '%s' "$text" | sed -E "s#$allowed##g" | grep -aqE -- "$patterns"; then return 0; fi
+    if grep -aqE -- "$patterns" < <(printf '%s' "$text" | sed -E "s#$allowed##g"); then return 0; fi
     for value in ${values[@]+"${values[@]}"}; do
         if grep -aqF -- "$value" <<<"$text"; then return 0; fi
     done

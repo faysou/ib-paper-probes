@@ -20,8 +20,9 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
 | `shared_reference_live_fill`  | Another client's fill carries a node order's ID as `orderRef`       | NOT OBSERVED | 2026-12-29 |
 | `fill_during_start`           | A fill that arrives between two of the node's startup reads         | CONFIRMED    | 2026-12-30 |
 | `combo_fill_while_down`       | A calendar spread that fills while the node is down                 | CONFIRMED    | 2026-12-30 |
+| `history_at_start`            | A start and a restart book each past execution exactly once         | CONFIRMED    | 2027-01-02 |
 | `held_order`                  | An order that TWS holds behind an order precaution                  | CONFIRMED    | 2026-12-30 |
-| `startup_chains`              | A node loads the chain of a contract configured by its ID           | CONFIRMED    | 2026-12-31 |
+| `startup_chains`              | A node loads the chain of a contract configured by its ID           | CONFIRMED    | 2027-01-02 |
 | `leftovers`                   | No order is left open                                               | CONFIRMED    | 2026-12-31 |
 
 - **`finished_while_disconnected`**: the node cancels with `cancel_all_orders`, which sends the
@@ -40,6 +41,34 @@ unreleased Interactive Brokers adapter changes, and rust-ibapi 6.3.0.
   the scenario now allows 400 s. The MES options took about
   80 s per client while the adapter asked for each option list once per futures month, and take about
   20 s since it asks once.
+- **`startup_chains` on 2027-01-02**, a Saturday, with the extension built from `437cb80dd1`: the
+  five MES months and 502 MES options matched, and `stock_options` loaded no option. TWS did not
+  answer the data client's request for the SPY options within 60 s, and the node started without
+  them, with a warning. It answered the execution client's same request 2 s later. The case alone,
+  repeated, was `CONFIRMED` with 322 options, and so were all three cases later that day, with the
+  extension built from `db9e96417e`. In each of the three starts of the first run, the node
+  published the two stocks that the account holds and no configuration names, once each, and made one
+  position of each, as TWS holds them.
+
+## Past executions
+
+`history_at_start` on 2027-01-02, a Saturday, with the extension built from `437cb80dd1`:
+
+- **Default, 6 days back**: nothing observed. TWS sent 208 executions and no end, and listed no execution of the
+  current UTC day, so no node started.
+- **`HISTORY_DAYS=2`**: `CONFIRMED`. TWS listed 66 EUR/USD executions of 2026-12-31 and no order, since it
+  no longer listed the orders of that day. The node dropped the 66 fills for lack of an order, as the guide documents, and
+  held both stock positions as TWS does. The restart changed nothing. The same with the extension built
+  from `db9e96417e`. The table shows this run.
+- **`HISTORY_DAYS=3`**: the node did not start. TWS refused the executions request with error 322, and the
+  adapter fails a start whose lookback it cannot read, as its guide says.
+
+No execution of an order that TWS still lists has been compared yet: that needs a day with trades.
+`new_instrument_fill` has not run yet: it needs CME open.
+
+To check the scenario's node path, both of its starts ran once with no execution listed, which the
+scenario itself does not do. The node held both stock positions, each from one fill that the engine
+made up from the position report, and the restart changed no fill, position, or realized PnL.
 
 ## Fills during a start and while the node is down
 

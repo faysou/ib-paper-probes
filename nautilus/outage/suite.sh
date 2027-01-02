@@ -173,7 +173,7 @@ if [[ $wifi == auto ]]; then
         /^Hardware Port: (Wi-Fi|AirPort)$/ { wifi = 1; next }
         wifi && /^Device: / { print $2; exit }
     ')
-    if [[ -z $wifi_device ]] || ! networksetup -getairportpower "$wifi_device" | grep -q ': On$'; then
+    if [[ -z $wifi_device ]] || ! grep -q ': On$' < <(networksetup -getairportpower "$wifi_device"); then
         echo "Turn Wi-Fi on before running a cut." >&2
         exit 2
     fi

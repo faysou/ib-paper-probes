@@ -4,7 +4,7 @@ A node fill is matched by its trade ID: the execution ID, or for a leg of a comb
 execution ID with the leg's number behind a dash.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -37,21 +37,37 @@ def fill_of(event):
 def node_fills(cache, instrument_id):
     """Every fill the node holds for an instrument, on its orders and its positions.
 
-    A combo leg fill has no order and shows on a position only.
+    A combo leg fill has no order and shows on a position only, or on the snapshot of a position
+    that closed and opened again.
     """
-    events = [
-        event
-        for order in cache.orders(instrument_id=instrument_id)
-        for event in order.events()
-        if type(event).__name__ == "OrderFilled"
-    ]
-    for position in cache.positions(instrument_id=instrument_id):
-        events += position.events()
     found = {}
-    for event in events:
-        fill = fill_of(event)
-        found[fill.trade_id, fill.order_id] = fill
+    for order in cache.orders(instrument_id=instrument_id):
+        for event in order.events():
+            if type(event).__name__ == "OrderFilled":
+                fill = fill_of(event)
+                found[fill.trade_id, fill.order_id] = fill
+    # A fill that flips a position is split between two of them, so the parts add up to the fill.
+    # A snapshot repeats the events of its position, which keep their event IDs
+    parts = {}
+    snapshots = [p for p in cache.position_snapshots() if p.instrument_id == instrument_id]
+    for position in cache.positions(instrument_id=instrument_id) + snapshots:
+        for event in position.events():
+            fill = fill_of(event)
+            parts.setdefault((fill.trade_id, fill.order_id), {})[str(event.event_id)] = fill
+    for key, split in parts.items():
+        if key not in found:
+            found[key] = joined(list(split.values()))
     return list(found.values())
+
+
+def joined(parts):
+    """One fill of the parts that positions hold of it."""
+    commissions = [part.commission for part in parts if part.commission is not None]
+    return replace(
+        parts[0],
+        quantity=sum(part.quantity for part in parts),
+        commission=sum(commissions) if commissions else None,
+    )
 
 
 def node_position(cache, instrument_id):

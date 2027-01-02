@@ -31,6 +31,8 @@ SCENARIOS = (
     "shared_reference_live_fill",
     "fill_during_start",
     "combo_fill_while_down",
+    "new_instrument_fill",
+    "history_at_start",
     "held_order",
     "startup_chains",
     "leftovers",
@@ -74,7 +76,8 @@ class Phase:
     # The port of the cache database, when the node keeps its cache across restarts
     cache: Callable | None = None
     trader: str = "PROBE-001"
-    lookback_mins: int | None = None
+    # Minutes, or a function that returns them when the node is built
+    lookback_mins: int | Callable | None = None
     # Where in the node's startup a `relay.Aim` acts
     aim: object = None
     warnings: bool = False
@@ -104,6 +107,8 @@ class Scenario:
     cases: tuple = ()
     # A scenario that only reads TWS has no node
     read: Callable | None = None
+    # Returns why there is nothing to observe, or `None`. It runs before anything starts
+    unobservable: Callable | None = None
     # What runs before the first node starts, and after the last one stops
     before: Callable | None = None
     after: Callable | None = None
@@ -223,13 +228,19 @@ def run(name, arguments=()):
     print(head(name, entry))
     print(f"NautilusTrader checkout head {checkout_head()}, with the extension last built there")
     results = []
-    if entry.read:
+    selected = ()
+    if not entry.read:
+        selected = select(entry, arguments)
+    reason = entry.unobservable() if entry.unobservable else None
+    if reason:
+        print(f"{VERDICTS[None]}: {reason}")
+        results = [None]
+    elif entry.read:
         results = [entry.read()]
     else:
         # Only a run needs the NautilusTrader extension, so listing the scenarios works without it
         import node
 
-        selected = select(entry, arguments)
         with tws.Tws() as reader:
             before = reader.open_orders()
         if any(order["client_id"] == str(EXEC_CLIENT_ID) for order in before):
